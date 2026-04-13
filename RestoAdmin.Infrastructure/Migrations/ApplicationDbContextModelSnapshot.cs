@@ -69,6 +69,37 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.ToTable("Customers", (string)null);
                 });
 
+            modelBuilder.Entity("RestoAdmin.Domain.Entities.DraftOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClientName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DesiredDeliveryTimeUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("UpdateCustomerAddress")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("UpdateCustomerName")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DraftOrders");
+                });
+
             modelBuilder.Entity("RestoAdmin.Domain.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -359,6 +390,147 @@ namespace RestoAdmin.Infrastructure.Migrations
 
                     b.Navigation("Phone")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("RestoAdmin.Domain.Entities.DraftOrder", b =>
+                {
+                    b.OwnsOne("RestoAdmin.Domain.ValueObjects.Address", "DeliveryAddress", b1 =>
+                        {
+                            b1.Property<Guid>("DraftOrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("AdditionalInfo")
+                                .HasMaxLength(500)
+                                .HasColumnType("character varying(500)")
+                                .HasColumnName("Delivery_AdditionalInfo");
+
+                            b1.Property<string>("ApartmentNumber")
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("Delivery_ApartmentNumber");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("Delivery_City");
+
+                            b1.Property<string>("HouseNumber")
+                                .IsRequired()
+                                .HasMaxLength(50)
+                                .HasColumnType("character varying(50)")
+                                .HasColumnName("Delivery_HouseNumber");
+
+                            b1.Property<string>("MainStreet")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("Delivery_MainStreet");
+
+                            b1.Property<string>("Municipality")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("Delivery_Municipality");
+
+                            b1.Property<string>("Street1")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("Delivery_Street1");
+
+                            b1.Property<string>("Street2")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("Delivery_Street2");
+
+                            b1.HasKey("DraftOrderId");
+
+                            b1.ToTable("DraftOrders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DraftOrderId");
+                        });
+
+                    b.OwnsOne("RestoAdmin.Domain.ValueObjects.PhoneNumber", "Phone", b1 =>
+                        {
+                            b1.Property<Guid>("DraftOrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Value")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("Phone_Value");
+
+                            b1.HasKey("DraftOrderId");
+
+                            b1.ToTable("DraftOrders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DraftOrderId");
+                        });
+
+                    b.OwnsMany("RestoAdmin.Domain.Entities.DraftOrderItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("DraftOrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("ProductId")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("ProductName")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("DraftOrderId", "ProductId");
+
+                            b1.ToTable("DraftOrderItem");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DraftOrderId");
+
+                            b1.OwnsOne("RestoAdmin.Domain.ValueObjects.Money", "UnitPrice", b2 =>
+                                {
+                                    b2.Property<Guid>("DraftOrderItemDraftOrderId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<Guid>("DraftOrderItemProductId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<decimal>("Amount")
+                                        .HasPrecision(18, 2)
+                                        .HasColumnType("numeric(18,2)")
+                                        .HasColumnName("UnitPriceAmount");
+
+                                    b2.Property<string>("Currency")
+                                        .IsRequired()
+                                        .HasMaxLength(3)
+                                        .HasColumnType("character varying(3)")
+                                        .HasColumnName("UnitPriceCurrency");
+
+                                    b2.HasKey("DraftOrderItemDraftOrderId", "DraftOrderItemProductId");
+
+                                    b2.ToTable("DraftOrderItem");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("DraftOrderItemDraftOrderId", "DraftOrderItemProductId");
+                                });
+
+                            b1.Navigation("UnitPrice")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("DeliveryAddress");
+
+                    b.Navigation("Items");
+
+                    b.Navigation("Phone");
                 });
 
             modelBuilder.Entity("RestoAdmin.Domain.Entities.Order", b =>

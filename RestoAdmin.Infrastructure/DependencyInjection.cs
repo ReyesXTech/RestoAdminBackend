@@ -46,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<IDateTimeProvider, DateTimeProvider>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IDraftOrderRepository, DraftOrderRepository>();
+        services.AddHostedService<DraftOrderCleanupService>();
 
         // Registrar IHttpContextAccessor para CurrentUserService
         services.AddHttpContextAccessor();

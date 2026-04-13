@@ -1,8 +1,10 @@
-using RestoAdmin.Application;
-using RestoAdmin.Infrastructure;
+using Microsoft.OpenApi.Models;
 using RestoAdmin.API.Extensions;
 using RestoAdmin.API.Middleware;
+using RestoAdmin.Application;
+using RestoAdmin.Infrastructure;
 using Serilog;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +23,34 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddApiServices(builder.Configuration);
+
+// Configurar Swagger para que acepte API Key (si no está ya en AddApiServices)
+builder.Services.Configure<SwaggerGenOptions>(options =>
+{
+    options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    {
+        Description = "API Key needed to access the endpoints. X-Api-Key: {your key}",
+        In = ParameterLocation.Header,
+        Name = "X-Api-Key",
+        Type = SecuritySchemeType.ApiKey,
+        Scheme = "ApiKeyScheme"
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "ApiKey"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
 
 var app = builder.Build();
 
