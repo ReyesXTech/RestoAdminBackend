@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="RestoAdmin.API/RestoAdmin.API.csproj" />
+  <Project Path="RestoAdmin.Application/RestoAdmin.Application.csproj" />
+  <Project Path="RestoAdmin.Domain/RestoAdmin.Domain.csproj" />
+  <Project Path="RestoAdmin.Infrastructure/RestoAdmin.Infrastructure.csproj" />
+  <Project Path="RestoAdmin.UnitTests/RestoAdmin.UnitTests.csproj" Id="3699d3e1-58e3-4fc0-bbcf-5f18da510c9f" />
+</Solution>
