@@ -1,40 +1,55 @@
 ﻿using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.Enums;
 
 namespace RestoAdmin.Domain.ValueObjects;
 
 public class Money : IEquatable<Money>
 {
     public decimal Amount { get; }
-    public string Currency { get; }
+    public Currency Currency { get; }
 
-    private Money(decimal amount, string currency)
+    private Money(decimal amount, Currency currency)
     {
         Amount = amount;
         Currency = currency;
     }
 
     /// <summary>
-    /// Default a CUP, solo acepta CUP, USD, EUR
+    /// Crea una instancia de Money con la moneda especificada.
     /// </summary>
-    /// <param name="amount"></param>
-    /// <param name="currency"></param>
-    /// <returns></returns>
-    /// <exception cref="DomainValidationException"></exception>
-    public static Money Create(decimal amount, string currency = "CUP")
+    /// <param name="amount">Monto (se redondea a 2 decimales)</param>
+    /// <param name="currency">Moneda (por defecto CUP)</param>
+    /// <exception cref="DomainValidationException">Si el monto es negativo</exception>
+    public static Money Create(decimal amount, Currency currency = Currency.CUP)
     {
-        if (amount < 0) throw new DomainValidationException(nameof(amount), "El monto no puede ser negativo.");
-        if (string.IsNullOrWhiteSpace(currency)) throw new DomainValidationException(nameof(currency), "La moneda es requerida.");
+        if (amount < 0)
+            throw new DomainValidationException(nameof(amount), "El monto no puede ser negativo.");
 
-        var normalized = currency.ToUpperInvariant();
-        if (normalized is not ("CUP" or "USD" or "EUR"))
-            throw new DomainValidationException(nameof(currency), "Moneda no soportada. Use CUP, USD o EUR.");
+        if (!Enum.IsDefined(typeof(Currency), currency))
+            throw new DomainValidationException(nameof(currency), "Moneda no soportada.");
 
-        return new Money(Math.Round(amount, 2, MidpointRounding.AwayFromZero), normalized); //Garantiza solamente 2 cifras decimales
+        return new Money(Math.Round(amount, 2, MidpointRounding.AwayFromZero), currency);
+    }
+
+    /// <summary>
+    /// Sobrecarga que permite crear Money desde un código de moneda como string.
+    /// Útil para datos de entrada externos (API, comandos).
+    /// </summary>
+    public static Money FromString(decimal amount, string currencyCode)
+    {
+        if (string.IsNullOrWhiteSpace(currencyCode))
+            throw new DomainValidationException(nameof(currencyCode), "El código de moneda es requerido.");
+
+        if (!Enum.TryParse<Currency>(currencyCode, true, out var currency))
+            throw new DomainValidationException(nameof(currencyCode), $"Código de moneda inválido: {currencyCode}. Use CUP, USD o EUR.");
+
+        return Create(amount, currency);
     }
 
     public Money Add(Money other)
     {
-        if (Currency != other.Currency) throw new DomainException("No se pueden sumar monedas diferentes.");
+        if (Currency != other.Currency)
+            throw new DomainException("No se pueden sumar monedas diferentes.");
         return Create(Amount + other.Amount, Currency);
     }
 

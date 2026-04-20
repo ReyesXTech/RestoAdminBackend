@@ -51,6 +51,48 @@ namespace RestoAdmin.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "DraftOrders",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ClientName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
+                    Delivery_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    Delivery_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    Delivery_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Delivery_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Delivery_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Delivery_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Delivery_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Delivery_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    DesiredDeliveryTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    UpdateCustomerName = table.Column<bool>(type: "boolean", nullable: false),
+                    UpdateCustomerAddress = table.Column<bool>(type: "boolean", nullable: false),
+                    ConfirmedOrderId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DraftOrders", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "IdempotencyKeys",
+                columns: table => new
+                {
+                    Key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    ResponseBody = table.Column<string>(type: "text", nullable: false),
+                    StatusCode = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_IdempotencyKeys", x => x.Key);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Orders",
                 columns: table => new
                 {
@@ -72,6 +114,7 @@ namespace RestoAdmin.Infrastructure.Migrations
                     DesiredDeliveryTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     ReadyTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     CanceledTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CancelReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
@@ -103,6 +146,19 @@ namespace RestoAdmin.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "TokenBlacklist",
+                columns: table => new
+                {
+                    Token = table.Column<string>(type: "character varying(800)", maxLength: 800, nullable: false),
+                    ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    RevokedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TokenBlacklist", x => x.Token);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Users",
                 columns: table => new
                 {
@@ -119,6 +175,28 @@ namespace RestoAdmin.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Users", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DraftOrderItem",
+                columns: table => new
+                {
+                    ProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DraftOrderId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ProductName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Quantity = table.Column<int>(type: "integer", nullable: false),
+                    UnitPriceAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    UnitPriceCurrency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DraftOrderItem", x => new { x.DraftOrderId, x.ProductId });
+                    table.ForeignKey(
+                        name: "FK_DraftOrderItem_DraftOrders_DraftOrderId",
+                        column: x => x.DraftOrderId,
+                        principalTable: "DraftOrders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -161,6 +239,16 @@ namespace RestoAdmin.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_DraftOrders_ConfirmedOrderId",
+                table: "DraftOrders",
+                column: "ConfirmedOrderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_IdempotencyKeys_ExpiresAtUtc",
+                table: "IdempotencyKeys",
+                column: "ExpiresAtUtc");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_OrderItems_ProductId",
                 table: "OrderItems",
                 column: "ProductId");
@@ -193,7 +281,13 @@ namespace RestoAdmin.Infrastructure.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Products_Name",
                 table: "Products",
-                column: "Name");
+                column: "Name",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TokenBlacklist_ExpiresAtUtc",
+                table: "TokenBlacklist",
+                column: "ExpiresAtUtc");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_FullName",
@@ -217,13 +311,25 @@ namespace RestoAdmin.Infrastructure.Migrations
                 name: "Customers");
 
             migrationBuilder.DropTable(
+                name: "DraftOrderItem");
+
+            migrationBuilder.DropTable(
+                name: "IdempotencyKeys");
+
+            migrationBuilder.DropTable(
                 name: "OrderItems");
 
             migrationBuilder.DropTable(
                 name: "Products");
 
             migrationBuilder.DropTable(
+                name: "TokenBlacklist");
+
+            migrationBuilder.DropTable(
                 name: "Users");
+
+            migrationBuilder.DropTable(
+                name: "DraftOrders");
 
             migrationBuilder.DropTable(
                 name: "Orders");

@@ -1,0 +1,7 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/users/{{user_id}}'
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'

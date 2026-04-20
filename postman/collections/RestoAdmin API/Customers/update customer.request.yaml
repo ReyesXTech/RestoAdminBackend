@@ -1,0 +1,26 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/customers/{{customer_id}}'
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Juan Pérez Gómez",
+      "phone": "+5355512345",
+      "defaultAddress": {
+        "city": "La Habana",
+        "municipality": "Centro Habana",
+        "mainStreet": "San Lázaro",
+        "street1": "Galiano",
+        "street2": "Blanco",
+        "houseNumber": "908",
+        "apartmentNumber": "2A",
+        "additionalInfo": "Apartamento azul"
+      }
+    }

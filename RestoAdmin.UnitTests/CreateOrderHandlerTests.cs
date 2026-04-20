@@ -1,36 +1,66 @@
-using Xunit;
-using Moq;
-using RestoAdmin.Application.Features.Order;
-using RestoAdmin.Application.Abstractions.Interfaces;
-using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.ValueObjects;
-using System.Threading.Tasks;
-using System;
-using System.Collections.Generic;
 using FluentAssertions;
+using Moq;
+using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Features.Order;
+using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
+
 
 namespace RestoAdmin.UnitTests;
 
 public class CreateOrderHandlerTests
 {
+    private readonly Mock<IOrderRepository> _orderRepoMock;
+    private readonly Mock<ICustomerRepository> _customerRepoMock;
+    private readonly Mock<IProductRepository> _productRepoMock;
+    private readonly Mock<IDateTimeProvider> _dateTimeProviderMock;
+    private readonly CreateOrderCommandHandler _handler;
+
+    public CreateOrderHandlerTests()
+    {
+        _orderRepoMock = new Mock<IOrderRepository>();
+        _customerRepoMock = new Mock<ICustomerRepository>();
+        _productRepoMock = new Mock<IProductRepository>();
+        _dateTimeProviderMock = new Mock<IDateTimeProvider>();
+        _handler = new CreateOrderCommandHandler(
+            _orderRepoMock.Object,
+            _customerRepoMock.Object,
+            _productRepoMock.Object,
+            _dateTimeProviderMock.Object);
+    }
+
     [Fact]
     public async Task Handle_ValidRequest_CreatesOrder()
     {
-        var orderRepo = new Mock<IOrderRepository>();
-        var customerRepo = new Mock<ICustomerRepository>();
-
+        // Arrange
         var customerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(2);
+
+        // Simular que la hora local es futura y del mismo día
+        var localTime = desiredTime;
+        var localNow = localTime.AddHours(-1);
+        _dateTimeProviderMock.Setup(x => x.ConvertToLocal(desiredTime)).Returns(localTime);
+        _dateTimeProviderMock.Setup(x => x.LocalNow).Returns(localNow);
+
         var defaultAddress = Address.Create("Main", "City", "Municipality", "S1", null, "123");
-        customerRepo.Setup(x => x.GetByIdAsync(customerId, default)).ReturnsAsync(new Customer("Client", PhoneNumber.Create("+12345678901"), defaultAddress));
+        var customer = new Customer("Client", PhoneNumber.Create("+5351234567"), defaultAddress);
+        _customerRepoMock.Setup(x => x.GetByIdAsync(customerId, default))
+            .ReturnsAsync(customer);
 
-        orderRepo.Setup(x => x.CreateAsync(It.IsAny<Order>(), default)).ReturnsAsync(Guid.NewGuid());
+        var product = new Product("Pizza", "Desc", "Detail", Money.Create(10, Currency.CUP), ProductCategory.Pizza);
+        _productRepoMock.Setup(x => x.GetByIdAsync(productId, default))
+            .ReturnsAsync(product);
 
-        var handler = new CreateOrderCommandHandler(orderRepo.Object, customerRepo.Object);
+        _orderRepoMock.Setup(x => x.CreateAsync(It.IsAny<Order>(), default))
+            .ReturnsAsync(Guid.NewGuid());
 
         var cmd = new CreateOrderCommand(
-            customerId,
             "Client",
-            "+12345678901",
+            "+5351234567",
             "City",
             "Municipality",
             "Main",
@@ -39,30 +69,35 @@ public class CreateOrderHandlerTests
             "123",
             null,
             null,
-            DateTime.UtcNow.AddHours(2),
-            new List<CreateOrderItemDto> { new CreateOrderItemDto(Guid.NewGuid(), "Prod", 1, 10m, "CUP") }
+            desiredTime,
+            new List<CreateOrderItemDto> { new(productId, 2) }
         );
 
-        var result = await handler.Handle(cmd, default);
+        // Act
+        var result = await _handler.Handle(cmd, default);
 
-        orderRepo.Verify(x => x.CreateAsync(It.IsAny<Order>(), default), Times.Once);
+        // Assert
+        _orderRepoMock.Verify(x => x.CreateAsync(It.IsAny<Order>(), default), Times.Once);
     }
 
     [Fact]
     public async Task Handle_MissingCustomer_ThrowsValidationException()
     {
-        var orderRepo = new Mock<IOrderRepository>();
-        var customerRepo = new Mock<ICustomerRepository>();
-
+        // Arrange
         var customerId = Guid.NewGuid();
-        customerRepo.Setup(x => x.GetByIdAsync(customerId, default)).ReturnsAsync((Customer?)null);
+        var desiredTime = DateTime.UtcNow.AddHours(2);
 
-        var handler = new CreateOrderCommandHandler(orderRepo.Object, customerRepo.Object);
+        var localTime = desiredTime;
+        var localNow = localTime.AddHours(-1);
+        _dateTimeProviderMock.Setup(x => x.ConvertToLocal(desiredTime)).Returns(localTime);
+        _dateTimeProviderMock.Setup(x => x.LocalNow).Returns(localNow);
+
+        _customerRepoMock.Setup(x => x.GetByIdAsync(customerId, default))
+            .ReturnsAsync((Customer?)null);
 
         var cmd = new CreateOrderCommand(
-            customerId,
             "Client",
-            "+12345678901",
+            "+5351234567",
             "City",
             "Municipality",
             "Main",
@@ -71,11 +106,88 @@ public class CreateOrderHandlerTests
             "123",
             null,
             null,
-            DateTime.UtcNow.AddHours(2),
-            new List<CreateOrderItemDto> { new CreateOrderItemDto(Guid.NewGuid(), "Prod", 1, 10m, "CUP") }
+            desiredTime,
+            new List<CreateOrderItemDto> { new(Guid.NewGuid(), 1) }
         );
 
-        Func<Task> act = async () => await handler.Handle(cmd, default);
+        Func<Task> act = async () => await _handler.Handle(cmd, default);
         await act.Should().ThrowAsync<FluentValidation.ValidationException>();
+    }
+
+    [Fact]
+    public async Task Handle_ProductNotFound_ThrowsNotFoundException()
+    {
+        // Arrange
+        var customerId = Guid.NewGuid();
+        var productId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(2);
+
+        var localTime = desiredTime;
+        var localNow = localTime.AddHours(-1);
+        _dateTimeProviderMock.Setup(x => x.ConvertToLocal(desiredTime)).Returns(localTime);
+        _dateTimeProviderMock.Setup(x => x.LocalNow).Returns(localNow);
+
+        var defaultAddress = Address.Create("Main", "City", "Municipality", "S1", null, "123");
+        var customer = new Customer("Client", PhoneNumber.Create("+5351234567"), defaultAddress);
+        _customerRepoMock.Setup(x => x.GetByIdAsync(customerId, default))
+            .ReturnsAsync(customer);
+
+        _productRepoMock.Setup(x => x.GetByIdAsync(productId, default))
+            .ReturnsAsync((Product?)null);
+
+        var cmd = new CreateOrderCommand(
+            "Client",
+            "+5351234567",
+            "City",
+            "Municipality",
+            "Main",
+            "S1",
+            null,
+            "123",
+            null,
+            null,
+            desiredTime,
+            new List<CreateOrderItemDto> { new(productId, 1) }
+        );
+
+        Func<Task> act = async () => await _handler.Handle(cmd, default);
+        await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task Handle_InvalidDeliveryTime_ThrowsDomainException()
+    {
+        // Arrange
+        var customerId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(-1); // Pasado
+
+        var localTime = desiredTime;
+        var localNow = localTime.AddHours(1); // Ahora local es posterior → pasado
+        _dateTimeProviderMock.Setup(x => x.ConvertToLocal(desiredTime)).Returns(localTime);
+        _dateTimeProviderMock.Setup(x => x.LocalNow).Returns(localNow);
+
+        var defaultAddress = Address.Create("Main", "City", "Municipality", "S1", null, "123");
+        var customer = new Customer("Client", PhoneNumber.Create("+5351234567"), defaultAddress);
+        _customerRepoMock.Setup(x => x.GetByIdAsync(customerId, default))
+            .ReturnsAsync(customer);
+
+        var cmd = new CreateOrderCommand(
+            "Client",
+            "+5351234567",
+            "City",
+            "Municipality",
+            "Main",
+            "S1",
+            null,
+            "123",
+            null,
+            null,
+            desiredTime,
+            new List<CreateOrderItemDto> { new(Guid.NewGuid(), 1) }
+        );
+
+        Func<Task> act = async () => await _handler.Handle(cmd, default);
+        await act.Should().ThrowAsync<DomainException>()
+            .WithMessage("*La hora de entrega debe ser futura*");
     }
 }

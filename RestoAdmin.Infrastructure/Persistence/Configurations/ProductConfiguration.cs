@@ -39,8 +39,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             price.Property(p => p.Currency)
                 .HasColumnName("Price_Currency")
                 .IsRequired()
+                .HasConversion<string>()           // 🔁 Convierte enum a string
                 .HasMaxLength(3)
-                .HasDefaultValue("CUP");
+                .HasDefaultValue(Currency.CUP);    // ✅ Usa el enum como valor por defecto
         });
 
         builder.Property(p => p.Category)
@@ -51,7 +52,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasDefaultValue(true);
 
         // Índices para búsquedas frecuentes
-        builder.HasIndex(p => p.Name);
+        builder.HasIndex(p => p.Name).IsUnique();
         builder.HasIndex(p => p.Category);
         builder.HasIndex(p => p.IsActive);
     }

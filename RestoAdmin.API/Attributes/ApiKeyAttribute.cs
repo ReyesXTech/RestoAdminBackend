@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using System.Security.Claims;
 
 namespace RestoAdmin.API.Attributes;
 
@@ -25,6 +26,16 @@ public class ApiKeyAttribute : Attribute, IAuthorizationFilter
         if (!configuredApiKey.Equals(extractedApiKey))
         {
             context.Result = new UnauthorizedResult();
+            return;
         }
+
+        // Establecer un usuario autenticado básico
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.Role, "ApiAgent"),
+            new Claim("auth_type", "api_key")
+        };
+        var identity = new ClaimsIdentity(claims, "ApiKey");
+        context.HttpContext.User = new ClaimsPrincipal(identity);
     }
 }

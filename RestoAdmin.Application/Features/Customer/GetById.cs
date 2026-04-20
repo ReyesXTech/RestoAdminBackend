@@ -17,9 +17,7 @@ public record CustomerResponse(
     string? Street2,
     string HouseNumber,
     string? ApartmentNumber,
-    string? AdditionalInfo,
-    DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc
+    string? AdditionalInfo
 );
 
 public class GetCustomerByIdQueryHandler : IRequestHandler<GetCustomerByIdQuery, CustomerResponse>
@@ -48,9 +46,7 @@ public class GetCustomerByIdQueryHandler : IRequestHandler<GetCustomerByIdQuery,
             customer.DefaultAddress.Street2,
             customer.DefaultAddress.HouseNumber,
             customer.DefaultAddress.ApartmentNumber,
-            customer.DefaultAddress.AdditionalInfo,
-            customer.CreatedAtUtc,
-            customer.UpdatedAtUtc
+            customer.DefaultAddress.AdditionalInfo
         );
     }
 }

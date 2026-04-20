@@ -14,6 +14,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<CurrentExchangeRate> CurrentExchangeRates => Set<CurrentExchangeRate>();
     public DbSet<DraftOrder> DraftOrders => Set<DraftOrder>();
+    public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
+    public DbSet<TokenBlacklist> TokenBlacklist => Set<TokenBlacklist>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -21,8 +23,9 @@ public class ApplicationDbContext : DbContext
 
         // Aplica todas las configuraciones de entidad (IEntityTypeConfiguration<T>) del assembly actual
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
-
+        modelBuilder.ApplyConfiguration(new IdempotencyKeyConfiguration());
         modelBuilder.ApplyConfiguration(new DraftOrderConfiguration());
+        modelBuilder.ApplyConfiguration(new TokenBlacklistConfiguration());
 
         // Configuración global para CreatedAtUtc (solo se asigna una vez al insertar)
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

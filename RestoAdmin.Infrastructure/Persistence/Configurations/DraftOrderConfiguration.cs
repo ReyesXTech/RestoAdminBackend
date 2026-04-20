@@ -13,6 +13,9 @@ public class DraftOrderConfiguration : IEntityTypeConfiguration<DraftOrder>
         builder.Property(o => o.ClientName).HasMaxLength(200);
         builder.Property(o => o.DesiredDeliveryTimeUtc);
 
+        builder.Property(d => d.ConfirmedOrderId).IsRequired(false);
+        builder.HasIndex(d => d.ConfirmedOrderId);
+
         // Value Objects
         builder.OwnsOne(o => o.Phone, phone =>
         {
@@ -41,7 +44,10 @@ public class DraftOrderConfiguration : IEntityTypeConfiguration<DraftOrder>
             item.OwnsOne(i => i.UnitPrice, money =>
             {
                 money.Property(m => m.Amount).HasColumnName("UnitPriceAmount").HasPrecision(18, 2);
-                money.Property(m => m.Currency).HasColumnName("UnitPriceCurrency").HasMaxLength(3);
+                money.Property(m => m.Currency)
+                             .HasColumnName("UnitPriceCurrency")
+                             .HasConversion<string>()
+                             .HasMaxLength(3);
             });
         });
 

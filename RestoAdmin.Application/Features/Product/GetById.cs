@@ -13,12 +13,10 @@ public record ProductResponse(
     string Description,
     string DetailedDescription,
     decimal PriceAmount,
-    string PriceCurrency,
+    Currency PriceCurrency,
     ProductCategory Category,
     string? ImageUrl,
-    bool IsActive,
-    DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc
+    bool IsActive
 );
 
 public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, ProductResponse>
@@ -45,9 +43,7 @@ public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, P
             product.Price.Currency,
             product.Category,
             product.ImageUrl,
-            product.IsActive,
-            product.CreatedAtUtc,
-            product.UpdatedAtUtc
+            product.IsActive
         );
     }
 }

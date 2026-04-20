@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Features.Product;
 using RestoAdmin.Domain.Enums;
@@ -10,14 +11,25 @@ namespace RestoAdmin.API.Controllers;
 public class ProductsController : ApiControllerBase
 {
     [HttpPost]
-    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<Guid>> Create(CreateProductCommand command)
     {
         var productId = await Mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id = productId }, productId);
     }
 
+    [HttpPatch("{id:guid}/status")]
+    public async Task<IActionResult> ToggleStatus(Guid id, ToggleProductStatusCommand command)
+    {
+        if (id != command.Id)
+            return BadRequest("El ID de la ruta no coincide con el del cuerpo.");
+
+        await Mediator.Send(command);
+        return NoContent();
+    }
+
     [HttpGet("{id:guid}")]
+    [AllowAnonymous]
+    [JwtOrApiKey] // JWT o API Key (Agente IA)
     public async Task<ActionResult<ProductResponse>> GetById(Guid id)
     {
         var product = await Mediator.Send(new GetProductByIdQuery(id));
@@ -25,6 +37,8 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
+    [JwtOrApiKey] // JWT o API Key (Agente IA)
     public async Task<ActionResult<PagedResult<ProductResponse>>> GetScroll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -38,7 +52,6 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(Guid id, UpdateProductCommand command)
     {
         if (id != command.Id)
@@ -49,7 +62,6 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(Guid id)
     {
         await Mediator.Send(new DeleteProductCommand(id));

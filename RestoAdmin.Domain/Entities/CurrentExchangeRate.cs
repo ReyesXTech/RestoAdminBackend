@@ -1,4 +1,5 @@
 // Domain/Entities/CurrentExchangeRate.cs
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Domain.Entities;
@@ -23,6 +24,6 @@ public class CurrentExchangeRate : BaseEntity
     }
 
     // 🔥 Delegación opcional para comodidad
-    public Money ConvertToCup(decimal amount, string fromCurrency) 
+    public Money ConvertToCup(decimal amount, Currency fromCurrency) 
         => Rates.ConvertToCup(amount, fromCurrency);
 }

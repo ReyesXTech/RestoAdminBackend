@@ -1,0 +1,37 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/orders'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "customerName": "María López",
+      "phone": "+5355588899",
+      "deliveryAddress": {
+        "city": "La Habana",
+        "municipality": "10 de Octubre",
+        "mainStreet": "Vía Blanca",
+        "street1": "Santa Catalina",
+        "street2": "Primera",
+        "houseNumber": "55",
+        "apartmentNumber": "1",
+        "additionalInfo": "Casa de rejas blancas"
+      },
+      "deliveryType": 0,
+      "deliveryDateTime": "2026-01-15T20:00:00Z",
+      "customerNotes": "Sin cebolla, por favor",
+      "currency": "CUP",
+      "items": [
+        {
+          "productId": "{{product_id}}",
+          "quantity": 2
+        }
+      ],
+      "allowWhatsAppUpdates": true,
+      "allowEmailUpdates": false,
+      "email": "maria@example.com"
+    }

@@ -1,0 +1,24 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/orders'
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+queryParams:
+  - key: pageNumber
+    value: '1'
+  - key: pageSize
+    value: '10'
+  - key: searchTerm
+    value: ''
+  - key: sortBy
+    value: createdAt
+  - key: sortDescending
+    value: 'true'
+  - key: statusFilter
+    value: ''
+  - key: startDate
+    value: ''
+  - key: endDate
+    value: ''

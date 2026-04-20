@@ -1,19 +1,23 @@
 using Microsoft.EntityFrameworkCore;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
+using RestoAdmin.Application.Features.Order;
 using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Infrastructure.Persistence;
+using RestoAdmin.Infrastructure.Services;
 
 namespace RestoAdmin.Infrastructure.Repositories;
 
 public class OrderRepository : IOrderRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public OrderRepository(ApplicationDbContext context)
+    public OrderRepository(ApplicationDbContext context, IDateTimeProvider dateTimeProvider)
     {
         _context = context;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Order?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -25,14 +29,14 @@ public class OrderRepository : IOrderRepository
     }
 
     public async Task<PagedResult<OrderListItemDto>> GetOrdersAsync(
-        int page,
-        int pageSize,
-        DateTime? fromDate,
-        DateTime? toDate,
-        string? searchTerm,
-        OrderStatus? status,
-        bool? onlyTodayPendingReady = null,
-        CancellationToken ct = default)
+    int page,
+    int pageSize,
+    DateTime? fromDate,
+    DateTime? toDate,
+    string? searchTerm,
+    OrderStatus? status,
+    bool? onlyTodayPendingReady = null,
+    CancellationToken ct = default)
     {
         var query = _context.Orders.AsNoTracking().AsQueryable();
 
@@ -40,8 +44,6 @@ public class OrderRepository : IOrderRepository
             query = query.Where(o => o.OrderTimeUtc >= fromDate.Value);
         if (toDate.HasValue)
             query = query.Where(o => o.OrderTimeUtc < toDate.Value.AddDays(1));
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(o => o.ClientName.Contains(searchTerm) || o.Id.ToString().Contains(searchTerm));
         if (status.HasValue)
             query = query.Where(o => o.Status == status.Value);
 
@@ -52,9 +54,27 @@ public class OrderRepository : IOrderRepository
                                      o.OrderTimeUtc >= today && o.OrderTimeUtc < today.AddDays(1));
         }
 
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(o =>
+                EF.Functions.ILike(o.ClientName, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%"));
+        }
+
         var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(o => o.OrderTimeUtc)
+
+        // ✅ Ordenación condicional
+        IOrderedQueryable<Order> orderedQuery;
+        if (onlyTodayPendingReady == true)
+        {
+            orderedQuery = query.OrderBy(o => o.DesiredDeliveryTimeUtc);
+        }
+        else
+        {
+            orderedQuery = query.OrderByDescending(o => o.OrderTimeUtc);
+        }
+
+        var items = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(o => new OrderListItemDto
@@ -62,13 +82,23 @@ public class OrderRepository : IOrderRepository
                 Id = o.Id,
                 ClientName = o.ClientName,
                 Phone = o.Phone.Value,
-                //Concatenando la dirección en un formato legible, teniendo en cuenta que hay campos que son opcionales
-                FormattedAddress = o.DeliveryAddress.MainStreet + " #" + o.DeliveryAddress.HouseNumber + (o.DeliveryAddress.ApartmentNumber != null ? ", Apto #" + o.DeliveryAddress.ApartmentNumber : "") + ", " + o.DeliveryAddress.Street1 + " / " 
-                + (o.DeliveryAddress.Street2 ?? "") + ", " + o.DeliveryAddress.Municipality + o.DeliveryAddress.City + (o.DeliveryAddress.AdditionalInfo != null ? ", " + o.DeliveryAddress.AdditionalInfo : ""),
+                DeliveryAddress = o.DeliveryAddress.ToString(),
+                Items = o.Items.Select(i => new OrderItemDto(
+                    i.ProductId,
+                    i.ProductName,
+                    i.Quantity,
+                    i.UnitPrice.Amount,
+                    i.UnitPrice.Currency,
+                    i.CalculateSubtotal().Amount,
+                    i.CalculateSubtotal().Currency
+                )).ToList(),
                 TotalAmount = o.Total.Amount,
+                TotalCurrency = o.Total.Currency,
                 Status = o.Status,
                 OrderTimeUtc = o.OrderTimeUtc,
-                DesiredDeliveryTimeUtc = o.DesiredDeliveryTimeUtc
+                DesiredDeliveryTimeUtc = o.DesiredDeliveryTimeUtc,
+                ReadyTimeUtc = o.ReadyTimeUtc,
+                CanceledTimeUtc = o.CanceledTimeUtc
             })
             .ToListAsync(ct);
 

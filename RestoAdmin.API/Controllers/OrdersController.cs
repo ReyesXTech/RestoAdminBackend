@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Features.Order;
@@ -34,11 +35,20 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPost]
-    [AllowAnonymous]
     public async Task<ActionResult<Guid>> Create(CreateOrderCommand command)
     {
         var orderId = await Mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id = orderId }, orderId);
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateOrder(Guid id, UpdateOrderCommand command)
+    {
+        if (id != command.OrderId)
+            return BadRequest("El ID de la ruta no coincide con el del cuerpo.");
+
+        await Mediator.Send(command);
+        return NoContent();
     }
 
     [HttpGet("{id:guid}")]
@@ -56,6 +66,8 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/cancel")]
+    [AllowAnonymous]
+    [JwtOrApiKey]
     public async Task<IActionResult> Cancel(Guid id, CancelOrderCommand command)
     {
         if (id != command.OrderId)

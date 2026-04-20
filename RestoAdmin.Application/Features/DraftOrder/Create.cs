@@ -1,10 +1,19 @@
 ﻿using MediatR;
+using FluentValidation;
 using RestoAdmin.Application.Abstractions.Interfaces;
-using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Application.Features.DraftOrder;
 
-public record CreateDraftOrderCommand : IRequest<Guid>;
+public record CreateDraftOrderCommand(string Phone) : IRequest<Guid>;
+
+public class CreateDraftOrderValidator : AbstractValidator<CreateDraftOrderCommand>
+{
+    public CreateDraftOrderValidator()
+    {
+        RuleFor(x => x.Phone).NotEmpty();
+    }
+}
 
 public class CreateDraftOrderCommandHandler : IRequestHandler<CreateDraftOrderCommand, Guid>
 {
@@ -17,7 +26,8 @@ public class CreateDraftOrderCommandHandler : IRequestHandler<CreateDraftOrderCo
 
     public async Task<Guid> Handle(CreateDraftOrderCommand request, CancellationToken cancellationToken)
     {
-        var draft = RestoAdmin.Domain.Entities.DraftOrder.CreateEmpty();
+        var phone = PhoneNumber.Create(request.Phone);
+        var draft = Domain.Entities.DraftOrder.CreateWithPhone(phone);
         return await _draftOrderRepository.CreateAsync(draft, cancellationToken);
     }
 }

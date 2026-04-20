@@ -1,4 +1,5 @@
 ﻿using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.Enums;
 
 namespace RestoAdmin.Domain.ValueObjects;
 
@@ -17,30 +18,34 @@ public class ExchangeRate : IEquatable<ExchangeRate>
 
     public static ExchangeRate Create(decimal usdToCup, decimal eurToCup)
     {
-        if (usdToCup <= 0 || eurToCup <= 0) throw new DomainValidationException(nameof(usdToCup), "Las tasas de cambio deben ser positivas.");
+        if (usdToCup <= 0 || eurToCup <= 0)
+            throw new DomainValidationException(nameof(usdToCup), "Las tasas de cambio deben ser positivas.");
         return new ExchangeRate(usdToCup, eurToCup, DateTime.UtcNow);
     }
 
     /// <summary>
     /// Convierte cualquier monto soportado a CUP (moneda base del sistema)
     /// </summary>
-    /// <param name="amount"></param>
-    /// <param name="fromCurrency"></param>
-    /// <returns></returns>
-    /// <exception cref="DomainException"></exception>
-    public Money ConvertToCup(decimal amount, string fromCurrency)
+    /// <param name="amount">Monto a convertir</param>
+    /// <param name="fromCurrency">Moneda de origen</param>
+    /// <returns>Monto en CUP</returns>
+    /// <exception cref="DomainException">Si la moneda no es soportada</exception>
+    public Money ConvertToCup(decimal amount, Currency fromCurrency)
     {
-        var rate = fromCurrency.ToUpperInvariant() switch
+        var rate = fromCurrency switch
         {
-            "USD" => UsdToCup,
-            "EUR" => EurToCup,
-            "CUP" => 1m,
+            Currency.USD => UsdToCup,
+            Currency.EUR => EurToCup,
+            Currency.CUP => 1m,
             _ => throw new DomainException($"Moneda no soportada: {fromCurrency}")
         };
-        return Money.Create(amount * rate, "CUP");
+        return Money.Create(amount * rate, Currency.CUP);
     }
 
-    public bool Equals(ExchangeRate? other) => other is not null && UsdToCup == other.UsdToCup && EurToCup == other.EurToCup;
+    public bool Equals(ExchangeRate? other) =>
+        other is not null && UsdToCup == other.UsdToCup && EurToCup == other.EurToCup;
+
     public override bool Equals(object? obj) => Equals(obj as ExchangeRate);
+
     public override int GetHashCode() => HashCode.Combine(UsdToCup, EurToCup);
 }

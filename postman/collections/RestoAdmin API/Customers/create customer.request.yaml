@@ -1,0 +1,28 @@
+$kind: http-request
+name: create customer
+method: POST
+url: "{{base_url}}/api/customers"
+auth:
+  type: bearer
+  credentials:
+    token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6IjVlY2FmNDg2LWIzNTMtNDg2Zi04MDQ1LTQxYzY4NDAwOTQ1MiIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL25hbWUiOiJhZG1pbiIsImh0dHA6Ly9zY2hlbWFzLm1pY3Jvc29mdC5jb20vd3MvMjAwOC8wNi9pZGVudGl0eS9jbGFpbXMvcm9sZSI6IkFkbWluIiwianRpIjoiNjJhOTI2MmUtODEyNi00NDhmLThhNmQtYWJiZDY2MzNiYWRjIiwiaWF0IjoiMTc3NjExODc1MCIsImV4cCI6MTc3NjEyNTk1MCwiaXNzIjoiUmVzdG9BZG1pbiIsImF1ZCI6IlJlc3RvQWRtaW5DbGllbnRzIn0.pdn19oOXzmexA5Rgs9u4ZPKbQUhu91XI7NhZhDuQ6Fk
+order: 1000
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fullName": "Juan Pérez",
+      "phone": "+5355512345",
+      "defaultAddress": {
+        "city": "La Habana",
+        "municipality": "Plaza de la Revolución",
+        "mainStreet": "23",
+        "street1": "L",
+        "street2": "M",
+        "houseNumber": "1204",
+        "apartmentNumber": "4B",
+        "additionalInfo": "Tocar el timbre al llegar"
+      }
+    }

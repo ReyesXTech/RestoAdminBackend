@@ -33,8 +33,15 @@ public class ProductRepository : IProductRepository
     {
         var query = _context.Products.AsNoTracking().AsQueryable();
 
+        // Búsqueda por nombre o descripción (insensible a mayúsculas/minúsculas)
         if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(p => p.Name.Contains(searchTerm) || p.Description.Contains(searchTerm));
+        {
+            // Usamos ILike para PostgreSQL (equivale a LIKE pero insensible a mayúsculas)
+            query = query.Where(p =>
+                EF.Functions.ILike(p.Name, $"%{searchTerm}%") ||
+                EF.Functions.ILike(p.Description, $"%{searchTerm}%"));
+        }
+
         if (category.HasValue)
             query = query.Where(p => p.Category == category.Value);
         if (isActive.HasValue)
@@ -42,12 +49,19 @@ public class ProductRepository : IProductRepository
 
         var totalCount = await query.CountAsync(ct);
         var items = await query
-            .OrderByDescending(p => p.CreatedAtUtc)
+            .OrderBy(p => p.Name)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
 
         return new PagedResult<Product>(items, totalCount, page, pageSize);
+    }
+
+    public async Task<Product?> GetByNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        return await _context.Products
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Name.ToLower() == name.ToLower(), cancellationToken);
     }
 
     public async Task<Guid> CreateAsync(Product product, CancellationToken ct = default)

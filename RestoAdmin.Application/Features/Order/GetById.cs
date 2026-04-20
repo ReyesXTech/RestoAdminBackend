@@ -1,6 +1,7 @@
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Enums;
 
 namespace RestoAdmin.Application.Features.Order;
@@ -15,7 +16,7 @@ public record OrderDetailResponse(
     string DeliveryAddress,          // Formateada, sin campos separados
     List<OrderItemDto> Items,
     decimal TotalAmount,
-    string TotalCurrency,
+    Currency TotalCurrency,
     OrderStatus Status,
     DateTime OrderTimeUtc,
     DateTime DesiredDeliveryTimeUtc,
@@ -23,15 +24,6 @@ public record OrderDetailResponse(
     DateTime? CanceledTimeUtc
 );
 
-public record OrderItemDto(
-    Guid ProductId,
-    string ProductName,
-    int Quantity,
-    decimal UnitPriceAmount,
-    string UnitPriceCurrency,
-    decimal SubtotalAmount,
-    string SubtotalCurrency
-);
 
 public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, OrderDetailResponse>
 {

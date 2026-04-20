@@ -1,0 +1,7 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/draft-orders'
+order: 1000
+headers:
+  - key: X-Api-Key
+    value: '{{api_key}}'

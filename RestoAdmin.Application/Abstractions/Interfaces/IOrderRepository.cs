@@ -1,4 +1,5 @@
 using RestoAdmin.Application.Common.Models;
+using RestoAdmin.Application.Features.Order;
 using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Enums;
 
@@ -27,9 +28,13 @@ public record OrderListItemDto
     public Guid Id { get; init; }
     public string ClientName { get; init; } = string.Empty;
     public string Phone { get; init; } = string.Empty;
-    public string FormattedAddress { get; init; } = string.Empty;
+    public string DeliveryAddress { get; init; } = string.Empty;  
+    public List<OrderItemDto> Items { get; init; } = new();       
     public decimal TotalAmount { get; init; }
+    public Currency TotalCurrency { get; init; }                   
     public OrderStatus Status { get; init; }
     public DateTime OrderTimeUtc { get; init; }
     public DateTime DesiredDeliveryTimeUtc { get; init; }
+    public DateTime? ReadyTimeUtc { get; init; }                  
+    public DateTime? CanceledTimeUtc { get; init; }                
 }

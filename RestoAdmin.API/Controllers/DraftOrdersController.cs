@@ -7,25 +7,41 @@ namespace RestoAdmin.API.Controllers;
 
 [ApiController]
 [Route("api/draft-orders")]
-// [Authorize] // Descomentar si usas JWT
 [ApiKey]       // Usar este atributo personalizado para autenticación por API Key (agente IA)
 public class DraftOrdersController : ApiControllerBase
 {
     [HttpPost]
-    public async Task<ActionResult<Guid>> Create()
+    public async Task<ActionResult<Guid>> Create(CreateDraftOrderCommand command)
     {
-        var draftId = await Mediator.Send(new CreateDraftOrderCommand());
+        var draftId = await Mediator.Send(command);
         return Ok(draftId);
     }
 
-    [HttpPut("{id:guid}/client")]
-    public async Task<IActionResult> SetClientInfo(Guid id, SetDraftOrderClientInfoCommand command)
+    [HttpPut("{id:guid}/client-name")]
+    public async Task<IActionResult> SetClientName(Guid id, SetDraftOrderClientNameCommand command)
     {
-        if (id != command.DraftOrderId)
-            return BadRequest("ID mismatch");
+        if (id != command.DraftOrderId) return BadRequest("ID mismatch");
         await Mediator.Send(command);
         return NoContent();
     }
+
+
+    [HttpPost("{id:guid}/confirm")]
+    [RateLimit(5, 60)]
+    [Idempotent]
+    public async Task<ActionResult<Guid>> Confirm(Guid id)
+    {
+        var orderId = await Mediator.Send(new ConfirmDraftOrderCommand(id));
+        return Ok(orderId);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<DraftOrderResponse>> GetById(Guid id)
+    {
+        var draft = await Mediator.Send(new GetDraftOrderByIdQuery(id));
+        return Ok(draft);
+    }
+
 
     [HttpPut("{id:guid}/address")]
     public async Task<IActionResult> SetAddress(Guid id, SetDraftOrderAddressCommand command)
@@ -79,10 +95,4 @@ public class DraftOrdersController : ApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/confirm")]
-    public async Task<ActionResult<Guid>> Confirm(Guid id)
-    {
-        var orderId = await Mediator.Send(new ConfirmDraftOrderCommand(id));
-        return Ok(orderId);
-    }
 }

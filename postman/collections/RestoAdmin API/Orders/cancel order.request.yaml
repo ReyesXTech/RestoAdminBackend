@@ -1,0 +1,7 @@
+$kind: http-request
+method: PATCH
+url: '{{base_url}}/api/orders/{{order_id}}/cancel'
+order: 5000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'

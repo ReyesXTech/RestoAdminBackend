@@ -12,8 +12,8 @@ using RestoAdmin.Infrastructure.Persistence;
 namespace RestoAdmin.Infrastructure.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260413061541_AddDraftOrderEntity")]
-    partial class AddDraftOrderEntity
+    [Migration("20260415063510_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -82,6 +82,9 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("ConfirmedOrderId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone");
@@ -100,6 +103,8 @@ namespace RestoAdmin.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConfirmedOrderId");
+
                     b.ToTable("DraftOrders");
                 });
 
@@ -108,6 +113,10 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("CanceledTimeUtc")
                         .HasColumnType("timestamp with time zone");
@@ -223,9 +232,29 @@ namespace RestoAdmin.Infrastructure.Migrations
 
                     b.HasIndex("IsActive");
 
-                    b.HasIndex("Name");
+                    b.HasIndex("Name")
+                        .IsUnique();
 
                     b.ToTable("Products", (string)null);
+                });
+
+            modelBuilder.Entity("RestoAdmin.Domain.Entities.TokenBlacklist", b =>
+                {
+                    b.Property<string>("Token")
+                        .HasMaxLength(800)
+                        .HasColumnType("character varying(800)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Token");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("TokenBlacklist", (string)null);
                 });
 
             modelBuilder.Entity("RestoAdmin.Domain.Entities.User", b =>
@@ -272,6 +301,32 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.HasIndex("FullName", "IsActive");
 
                     b.ToTable("Users", (string)null);
+                });
+
+            modelBuilder.Entity("RestoAdmin.Infrastructure.Persistence.IdempotencyKey", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResponseBody")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Key");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("IdempotencyKeys", (string)null);
                 });
 
             modelBuilder.Entity("RestoAdmin.Domain.Entities.CurrentExchangeRate", b =>

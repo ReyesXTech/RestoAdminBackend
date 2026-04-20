@@ -1,0 +1,22 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/products/{{product_id}}'
+order: 4000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Pizza Hawaiana Grande",
+      "description": "Pizza con piña, jamón y extra queso",
+      "detailedDescription": "Versión grande con ingredientes frescos y borde relleno.",
+      "priceAmount": 950,
+      "priceCurrency": "CUP",
+      "category": 0,
+      "imageUrl": "https://example.com/images/pizza-hawaiana-grande.jpg",
+      "isActive": true
+    }

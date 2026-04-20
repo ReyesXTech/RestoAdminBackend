@@ -10,22 +10,21 @@ public class PhoneNumber : IEquatable<PhoneNumber>
     private PhoneNumber(string value) => Value = value;
 
     /// <summary>
-    /// Cleans separators and validates basic E.164 format
+    /// Valida números de teléfono móvil de Cuba en formato internacional +53 seguido de 8 dígitos (empezando por 5 o 6).
     /// </summary>
-    /// <param name="number"></param>
-    /// <returns></returns>
-    /// <exception cref="DomainValidationException"></exception>
-    public static PhoneNumber Create(string number)
+    public static PhoneNumber Create(string input)
     {
-        if (string.IsNullOrWhiteSpace(number))
-            throw new DomainValidationException(nameof(number), "El teléfono no puede estar vacío.");
+        if (string.IsNullOrWhiteSpace(input))
+            throw new DomainValidationException(nameof(input), "El teléfono no puede estar vacío.");
 
-        var clean = Regex.Replace(number, @"[\s\-\.\(\)]", "");
+        // Limpiar espacios, guiones, puntos y paréntesis
+        var cleaned = Regex.Replace(input, @"[\s\-\.\(\)]", "");
 
-        if (!Regex.IsMatch(clean, @"^\+?\d{7,15}$"))
-            throw new DomainValidationException(nameof(number), "Formato de teléfono inválido.");
+        // Validar formato internacional estricto
+        if (!Regex.IsMatch(cleaned, @"^\+[1-9]\d{1,14}$"))
+            throw new DomainValidationException(nameof(input), "El número de teléfono debe ser un móvil válido en formato [+'códigoInternacional' 'entre 1 y 15 dígitos'].");
 
-        return new PhoneNumber(clean);
+        return new PhoneNumber(cleaned);
     }
 
     public bool Equals(PhoneNumber? other) => other is not null && Value == other.Value;

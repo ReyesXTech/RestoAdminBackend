@@ -52,8 +52,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             total.Property(t => t.Currency)
                 .HasColumnName("Total_Currency")
                 .IsRequired()
+                .HasConversion<string>()        // ← Convierte enum a string
                 .HasMaxLength(3)
-                .HasDefaultValue("CUP");
+                .HasDefaultValue(Currency.CUP);  // Opcional: usar el enum en lugar de string
         });
 
         builder.Property(o => o.OrderTimeUtc)
@@ -64,6 +65,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.ReadyTimeUtc);
         builder.Property(o => o.CanceledTimeUtc);
+        builder.Property(o => o.CancelReason).HasMaxLength(500);
 
         builder.Property(o => o.Status)
             .HasConversion<string>()

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi.Models;
 using RestoAdmin.API.Extensions;
 using RestoAdmin.API.Middleware;
@@ -5,8 +7,23 @@ using RestoAdmin.Application;
 using RestoAdmin.Infrastructure;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
+using System.Text.Json.Serialization;
+
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAngularApp",
+        policy =>
+        {
+            policy.WithOrigins("http://localhost:4200") // URL de tu frontend
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        });
+});
+
 
 // Serilog
 builder.Host.UseSerilog((context, services, configuration) => configuration
@@ -24,7 +41,17 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddApiServices(builder.Configuration);
 
-// Configurar Swagger para que acepte API Key (si no está ya en AddApiServices)
+
+builder.Services.AddMemoryCache();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
+
+// Configurar Swagger para que acepte API Key
 builder.Services.Configure<SwaggerGenOptions>(options =>
 {
     options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
@@ -59,11 +86,16 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
+    app.UseDeveloperExceptionPage();
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+
 app.UseHttpsRedirection();
+
+//app.UseRouting();
+app.UseCors("AllowAngularApp");
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,10 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Features.Customer;
 
 namespace RestoAdmin.API.Controllers;
 
-[Authorize]
+[Authorize] // Por defecto, requiere JWT para todo
 public class CustomersController : ApiControllerBase
 {
     [HttpPost]
@@ -15,6 +16,8 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [AllowAnonymous]
+    [JwtOrApiKey] // JWT o API Key
     public async Task<ActionResult<CustomerResponse>> GetById(Guid id)
     {
         var customer = await Mediator.Send(new GetCustomerByIdQuery(id));
@@ -22,10 +25,21 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("by-phone/{phone}")]
+    [AllowAnonymous]
+    [JwtOrApiKey] // JWT o API Key
     public async Task<ActionResult<CustomerResponse?>> GetByPhone(string phone)
     {
         var customer = await Mediator.Send(new GetCustomerByPhoneQuery(phone));
         return Ok(customer);
+    }
+
+    [HttpGet]
+    [AllowAnonymous]
+    [JwtOrApiKey] // JWT o API Key
+    public async Task<ActionResult<IReadOnlyList<CustomerDto>>> GetAll()
+    {
+        var customers = await Mediator.Send(new GetAllCustomersQuery());
+        return Ok(customers);
     }
 
     [HttpPut("{id:guid}")]

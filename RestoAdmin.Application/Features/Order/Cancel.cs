@@ -6,14 +6,13 @@ using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Application.Features.Order;
 
-public record CancelOrderCommand(Guid OrderId, string Reason) : IRequest;
+public record CancelOrderCommand(Guid OrderId, string? Reason) : IRequest;
 
 public class CancelOrderCommandValidator : AbstractValidator<CancelOrderCommand>
 {
     public CancelOrderCommandValidator()
     {
         RuleFor(x => x.OrderId).NotEmpty();
-        RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
     }
 }
 
@@ -31,6 +30,9 @@ public class CancelOrderCommandHandler : IRequestHandler<CancelOrderCommand>
         var order = await _orderRepository.GetByIdAsync(request.OrderId, cancellationToken);
         if (order is null)
             throw new NotFoundException(nameof(Order), request.OrderId);
+
+        // Usar razón por defecto si no se proporciona
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? "Cancelado por el usuario" : request.Reason;
 
         order.Cancel(request.Reason);
         await _orderRepository.UpdateAsync(order, cancellationToken);

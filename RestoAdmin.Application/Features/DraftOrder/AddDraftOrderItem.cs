@@ -2,17 +2,14 @@
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
-using RestoAdmin.Domain.ValueObjects;
+using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Application.Features.DraftOrder;
 
 public record AddDraftOrderItemCommand(
     Guid DraftOrderId,
     Guid ProductId,
-    string ProductName,
-    int Quantity,
-    decimal UnitPriceAmount,
-    string UnitPriceCurrency
+    int Quantity
 ) : IRequest;
 
 public class AddDraftOrderItemValidator : AbstractValidator<AddDraftOrderItemCommand>
@@ -21,30 +18,33 @@ public class AddDraftOrderItemValidator : AbstractValidator<AddDraftOrderItemCom
     {
         RuleFor(x => x.DraftOrderId).NotEmpty();
         RuleFor(x => x.ProductId).NotEmpty();
-        RuleFor(x => x.ProductName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Quantity).GreaterThan(0);
-        RuleFor(x => x.UnitPriceAmount).GreaterThan(0);
-        RuleFor(x => x.UnitPriceCurrency).NotEmpty().Length(3);
     }
 }
 
 public class AddDraftOrderItemHandler : IRequestHandler<AddDraftOrderItemCommand>
 {
     private readonly IDraftOrderRepository _draftOrderRepository;
+    private readonly IProductRepository _productRepository;
 
-    public AddDraftOrderItemHandler(IDraftOrderRepository draftOrderRepository)
+    public AddDraftOrderItemHandler(
+        IDraftOrderRepository draftOrderRepository,
+        IProductRepository productRepository)
     {
         _draftOrderRepository = draftOrderRepository;
+        _productRepository = productRepository;
     }
 
     public async Task Handle(AddDraftOrderItemCommand request, CancellationToken cancellationToken)
     {
         var draft = await _draftOrderRepository.GetByIdAsync(request.DraftOrderId, cancellationToken)
-            ?? throw new NotFoundException(nameof(Domain.Entities.DraftOrder), request.DraftOrderId);
+            ?? throw new NotFoundException(nameof(DraftOrder), request.DraftOrderId);
 
-        var unitPrice = Money.Create(request.UnitPriceAmount, request.UnitPriceCurrency);
-        draft.AddItem(request.ProductId, request.ProductName, request.Quantity, unitPrice);
+        var product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
+        if (product is null || !product.IsActive)
+            throw new DomainException($"El producto con ID {request.ProductId} no existe o no está disponible.");
 
+        draft.AddItem(product.Id, product.Name, request.Quantity, product.Price);
         await _draftOrderRepository.UpdateAsync(draft, cancellationToken);
     }
 }

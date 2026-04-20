@@ -51,9 +51,7 @@ public class GetProductsScrollQueryHandler : IRequestHandler<GetProductsScrollQu
             p.Price.Currency,
             p.Category,
             p.ImageUrl,
-            p.IsActive,
-            p.CreatedAtUtc,
-            p.UpdatedAtUtc
+            p.IsActive
         )).ToList();
 
         return new PagedResult<ProductResponse>(items, paged.TotalCount, paged.Page, paged.PageSize);

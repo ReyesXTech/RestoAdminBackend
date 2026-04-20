@@ -17,25 +17,32 @@ public class DraftOrder : BaseEntity
 
     public IReadOnlyCollection<DraftOrderItem> Items => _items.AsReadOnly();
 
-    private DraftOrder() { } // Para EF Core
+    public Guid? ConfirmedOrderId { get; private set; }
 
-    public static DraftOrder CreateEmpty()
+
+    private DraftOrder() { }
+
+  
+    public static DraftOrder CreateWithPhone(PhoneNumber phone)
     {
+        if (phone == null) throw new ArgumentNullException(nameof(phone));
         return new DraftOrder
         {
             Id = Guid.NewGuid(),
-            CreatedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = DateTime.UtcNow,
+            Phone = phone
         };
     }
 
-    public void SetClientInfo(string fullName, PhoneNumber phone)
+   
+    public void SetClientName(string fullName)
     {
         if (string.IsNullOrWhiteSpace(fullName))
             throw new DomainException("El nombre del cliente es obligatorio.");
         ClientName = fullName.Trim();
-        Phone = phone ?? throw new ArgumentNullException(nameof(phone));
         MarkAsUpdated();
     }
+
 
     public void SetDeliveryAddress(Address address)
     {
@@ -45,8 +52,6 @@ public class DraftOrder : BaseEntity
 
     public void SetDesiredDeliveryTime(DateTime utcTime)
     {
-        if (utcTime <= DateTime.UtcNow)
-            throw new DomainException("La hora de entrega deseada debe ser futura.");
         DesiredDeliveryTimeUtc = utcTime;
         MarkAsUpdated();
     }
@@ -83,6 +88,21 @@ public class DraftOrder : BaseEntity
     {
         UpdateCustomerName = updateName;
         UpdateCustomerAddress = updateAddress;
+        MarkAsUpdated();
+    }
+
+    public void MarkAsConfirmed(Guid orderId)
+    {
+        if (ConfirmedOrderId.HasValue)
+            throw new DomainException("El borrador ya ha sido confirmado previamente.");
+        ConfirmedOrderId = orderId;
+        MarkAsUpdated();
+    }
+
+
+    public void ResetConfirmation()
+    {
+        ConfirmedOrderId = null;
         MarkAsUpdated();
     }
 
