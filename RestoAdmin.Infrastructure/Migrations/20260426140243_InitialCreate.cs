@@ -36,11 +36,7 @@ namespace RestoAdmin.Infrastructure.Migrations
                     Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Address_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Address_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Address_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Address_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Address_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Address_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    Address_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Address_Street = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Address_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
@@ -59,13 +55,9 @@ namespace RestoAdmin.Infrastructure.Migrations
                     Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
                     Delivery_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
                     Delivery_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    Delivery_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Delivery_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Delivery_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Delivery_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
-                    Delivery_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Delivery_Street = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: true),
                     Delivery_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    DesiredDeliveryTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    DesiredDeliveryAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     UpdateCustomerName = table.Column<bool>(type: "boolean", nullable: false),
                     UpdateCustomerAddress = table.Column<bool>(type: "boolean", nullable: false),
                     ConfirmedOrderId = table.Column<Guid>(type: "uuid", nullable: true),
@@ -101,19 +93,15 @@ namespace RestoAdmin.Infrastructure.Migrations
                     ClientName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Delivery_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Delivery_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Delivery_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Delivery_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Delivery_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Delivery_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    Delivery_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Delivery_Street = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: false),
                     Delivery_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Total_Amount = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     Total_Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false, defaultValue: "CUP"),
-                    OrderTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    DesiredDeliveryTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ReadyTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    CanceledTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CreationAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    DesiredDeliveryAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ReadyAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CanceledAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     CancelReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -254,14 +242,14 @@ namespace RestoAdmin.Infrastructure.Migrations
                 column: "ProductId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Orders_CreationAtUtc",
+                table: "Orders",
+                column: "CreationAtUtc");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Orders_CustomerId",
                 table: "Orders",
                 column: "CustomerId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Orders_OrderTimeUtc",
-                table: "Orders",
-                column: "OrderTimeUtc");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_Status",

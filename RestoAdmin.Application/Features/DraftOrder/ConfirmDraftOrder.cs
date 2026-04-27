@@ -51,7 +51,7 @@ public class ConfirmDraftOrderHandler : IRequestHandler<ConfirmDraftOrderCommand
             throw new ValidationException("El borrador no está completo. Faltan datos obligatorios.");
 
         // Validar hora de entrega
-        var desiredUtc = draft.DesiredDeliveryTimeUtc!.Value;
+        var desiredUtc = draft.DesiredDeliveryAtUtc!.Value;
         var localTime = _dateTimeProvider.ConvertToLocal(desiredUtc);
         var localNow = _dateTimeProvider.LocalNow;
 
@@ -103,7 +103,7 @@ public class ConfirmDraftOrderHandler : IRequestHandler<ConfirmDraftOrderCommand
             }
             else
             {
-                if (order.Status != OrderStatus.Pending)
+                if (order.Status != OrderStatus.Pendiente)
                     throw new DomainException("El pedido ya está en preparación y no puede modificarse.");
 
                 if (HasChanges(order, draft))
@@ -121,7 +121,8 @@ public class ConfirmDraftOrderHandler : IRequestHandler<ConfirmDraftOrderCommand
             clientName: draft.ClientName!,
             phone: draft.Phone!,
             deliveryAddress: draft.DeliveryAddress!,
-            desiredDeliveryTimeUtc: draft.DesiredDeliveryTimeUtc!.Value
+            desiredDeliveryTimeUtc: draft.DesiredDeliveryAtUtc!.Value,
+            createdAtUtc: _dateTimeProvider.UtcNow
         );
 
         foreach (var item in draft.Items)
@@ -141,7 +142,7 @@ public class ConfirmDraftOrderHandler : IRequestHandler<ConfirmDraftOrderCommand
         if (order.ClientName != draft.ClientName) return true;
         if (order.Phone != draft.Phone) return true;
         if (!order.DeliveryAddress.Equals(draft.DeliveryAddress)) return true;
-        if (order.DesiredDeliveryTimeUtc != draft.DesiredDeliveryTimeUtc) return true;
+        if (order.DesiredDeliveryAtUtc != draft.DesiredDeliveryAtUtc) return true;
 
         var orderItems = order.Items.OrderBy(i => i.ProductId).ToList();
         var draftItems = draft.Items.OrderBy(i => i.ProductId).ToList();

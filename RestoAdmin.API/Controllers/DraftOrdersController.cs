@@ -7,7 +7,7 @@ namespace RestoAdmin.API.Controllers;
 
 [ApiController]
 [Route("api/draft-orders")]
-[ApiKey]       // Usar este atributo personalizado para autenticación por API Key (agente IA)
+[Authorize]
 public class DraftOrdersController : ApiControllerBase
 {
     [HttpPost]

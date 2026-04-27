@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestoAdmin.API.Attributes;
@@ -12,6 +13,7 @@ namespace RestoAdmin.API.Controllers;
 public class OrdersController : ApiControllerBase
 {
     [HttpGet]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<PagedResult<OrderListItemDto>>> GetOrders(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -52,6 +54,7 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<OrderDetailResponse>> GetById(Guid id)
     {
         var order = await Mediator.Send(new GetOrderByIdQuery(id));
@@ -59,6 +62,7 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/ready")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> MarkAsReady(Guid id)
     {
         await Mediator.Send(new UpdateOrderStatusCommand(id, OrderStatusAction.MarkAsReady));
@@ -66,8 +70,6 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/cancel")]
-    [AllowAnonymous]
-    [JwtOrApiKey]
     public async Task<IActionResult> Cancel(Guid id, CancelOrderCommand command)
     {
         if (id != command.OrderId)
@@ -78,6 +80,7 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/revert-to-pending")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> RevertToPending(Guid id)
     {
         await Mediator.Send(new RevertOrderToPendingCommand(id));

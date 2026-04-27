@@ -25,10 +25,12 @@ public class UpdateOrderStatusCommandValidator : AbstractValidator<UpdateOrderSt
 public class UpdateOrderStatusCommandHandler : IRequestHandler<UpdateOrderStatusCommand>
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public UpdateOrderStatusCommandHandler(IOrderRepository orderRepository)
+    public UpdateOrderStatusCommandHandler(IOrderRepository orderRepository, IDateTimeProvider dateTimeProvider)
     {
         _orderRepository = orderRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task Handle(UpdateOrderStatusCommand request, CancellationToken cancellationToken)
@@ -40,7 +42,7 @@ public class UpdateOrderStatusCommandHandler : IRequestHandler<UpdateOrderStatus
         switch (request.Action)
         {
             case OrderStatusAction.MarkAsReady:
-                order.MarkAsReady();
+                order.MarkAsReady(_dateTimeProvider.UtcNow);
                 break;
             default:
                 throw new DomainException("Acción de estado no soportada.");

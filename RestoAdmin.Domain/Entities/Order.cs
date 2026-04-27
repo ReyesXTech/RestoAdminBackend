@@ -16,41 +16,43 @@ public class Order : BaseEntity
 
     public Money Total { get; private set; }
 
-    public DateTime OrderTimeUtc { get; private set; }
-    public DateTime DesiredDeliveryTimeUtc { get; private set; }
-    public DateTime? ReadyTimeUtc { get; private set; }
-    public DateTime? CanceledTimeUtc { get; private set; }
+    /// <summary>
+    /// Todas las fechas se almacenan en UTC.
+    /// La conversión a hora local de Cuba se realiza en los DTO al exponer los datos.
+    /// </summary>
+    public DateTime CreationAtUtc { get; private set; }
+    public DateTime DesiredDeliveryAtUtc { get; private set; }                                   
+    public DateTime? ReadyAtUtc { get; private set; }
+    public DateTime? CanceledAtUtc { get; private set; }
+
+
     public string? CancelReason { get; private set; }
 
-    public OrderStatus Status { get; private set; } = OrderStatus.Pending;
+    public OrderStatus Status { get; private set; } = OrderStatus.Pendiente;
 
     private Order() { } // EF Core
 
-    public Order(Guid customerId, string clientName, PhoneNumber phone, Address deliveryAddress, DateTime desiredDeliveryTimeUtc)
+    public Order(Guid customerId, string clientName, PhoneNumber phone, Address deliveryAddress, DateTime desiredDeliveryTimeUtc, DateTime createdAtUtc)
     {
         if (customerId == Guid.Empty)
             throw new DomainValidationException(nameof(customerId), "El ID del cliente es requerido.");
         if (string.IsNullOrWhiteSpace(clientName))
             throw new DomainValidationException(nameof(clientName), "El nombre del cliente es requerido.");
-        if (desiredDeliveryTimeUtc <= DateTime.UtcNow)
-            throw new DomainException("La hora de entrega deseada debe ser futura.");
 
-        if (desiredDeliveryTimeUtc.Date != DateTime.UtcNow.Date)
-            throw new DomainException("La hora de entrega deseada debe ser para el día de hoy.");
 
         CustomerId = customerId;
         ClientName = clientName.Trim();
         Phone = phone;
         DeliveryAddress = deliveryAddress ?? throw new ArgumentNullException(nameof(deliveryAddress));
-        OrderTimeUtc = DateTime.UtcNow;
-        DesiredDeliveryTimeUtc = desiredDeliveryTimeUtc;
+        CreationAtUtc = createdAtUtc;
+        DesiredDeliveryAtUtc = desiredDeliveryTimeUtc;
         Total = Money.Create(0);
     }
 
     public void AddItem(OrderItem item)
     {
         if (item is null) throw new ArgumentNullException(nameof(item));
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se pueden agregar ítems a pedidos pendientes.");
 
         var existingItem = _items.FirstOrDefault(i => i.ProductId == item.ProductId);
@@ -71,7 +73,7 @@ public class Order : BaseEntity
     {
         var item = _items.FirstOrDefault(i => i.ProductId == productId);
         if (item is null) return;
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se pueden remover ítems de pedidos pendientes.");
 
         _items.Remove(item);
@@ -81,7 +83,7 @@ public class Order : BaseEntity
 
     public void UpdateItemQuantity(Guid productId, int newQuantity)
     {
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se pueden modificar ítems de pedidos pendientes.");
 
         var item = _items.FirstOrDefault(i => i.ProductId == productId);
@@ -97,51 +99,50 @@ public class Order : BaseEntity
         Total = _items.Select(i => i.CalculateSubtotal())
                       .Aggregate(Money.Create(0), (acc, m) => acc.Add(m));
 
-    public void MarkAsReady()
+    public void MarkAsReady(DateTime readyAtUtc)
     {
-        if (Status == OrderStatus.Cancelled)
+        if (Status == OrderStatus.Cancelado)
             throw new DomainException("No se puede marcar como listo un pedido cancelado.");
 
-        if (Status == OrderStatus.Pending)
+        if (Status == OrderStatus.Pendiente)
         {
-            Status = OrderStatus.Ready;
-            ReadyTimeUtc = DateTime.UtcNow;
+            Status = OrderStatus.Listo;
+            ReadyAtUtc = readyAtUtc; // Hora local de Cuba
             MarkAsUpdated();
         }
-        // Si ya está Ready, no hace nada (idempotente)
     }
 
     public void RevertToPending()
     {
-        if (Status == OrderStatus.Pending)
+        if (Status == OrderStatus.Pendiente)
             throw new DomainException("El pedido ya está en estado pendiente.");
 
-        if (Status == OrderStatus.Ready || Status == OrderStatus.Cancelled)
+        if (Status == OrderStatus.Listo || Status == OrderStatus.Cancelado)
         {
-            Status = OrderStatus.Pending;
-            ReadyTimeUtc = null;
-            CanceledTimeUtc = null;
+            Status = OrderStatus.Pendiente;
+            ReadyAtUtc = null;
+            CanceledAtUtc = null;
             CancelReason = null;
             MarkAsUpdated();
         }
     }
 
-    public void Cancel(string? reason = null)
+    public void Cancel(string? reason, DateTime utcNow)
     {
-        if (Status == OrderStatus.Cancelled)
+        if (Status == OrderStatus.Cancelado)
             throw new DomainException("El pedido ya está cancelado.");
-        if (Status == OrderStatus.Ready)
+        if (Status == OrderStatus.Listo)
             throw new DomainException("No se puede cancelar un pedido que ya está listo.");
 
-        CanceledTimeUtc = DateTime.UtcNow;
-        Status = OrderStatus.Cancelled;
+        CanceledAtUtc = utcNow;
+        Status = OrderStatus.Cancelado;
         CancelReason = string.IsNullOrWhiteSpace(reason) ? "Cancelado por el usuario" : reason;
         MarkAsUpdated();
     }
 
     public void UpdateFromDraft(DraftOrder draft)
     {
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se pueden modificar pedidos en estado Pendiente.");
 
         if (!draft.IsComplete)
@@ -150,7 +151,7 @@ public class Order : BaseEntity
         ClientName = draft.ClientName!;
         Phone = draft.Phone!;
         DeliveryAddress = draft.DeliveryAddress!;
-        DesiredDeliveryTimeUtc = draft.DesiredDeliveryTimeUtc!.Value;
+        DesiredDeliveryAtUtc = draft.DesiredDeliveryAtUtc!.Value;
 
         _items.Clear();
         foreach (var item in draft.Items)
@@ -165,14 +166,11 @@ public class Order : BaseEntity
 
     public void UpdateDesiredDeliveryTime(DateTime newTimeUtc)
     {
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se puede cambiar la hora de entrega en pedidos pendientes.");
-        if (newTimeUtc <= DateTime.UtcNow)
-            throw new DomainException("La hora de entrega deseada debe ser futura.");
-        if (newTimeUtc.Date != DateTime.UtcNow.Date)
-            throw new DomainException("La hora de entrega deseada debe ser para el día de hoy.");
 
-        DesiredDeliveryTimeUtc = newTimeUtc;
+
+        DesiredDeliveryAtUtc = newTimeUtc;
         MarkAsUpdated();
     }
 
@@ -184,7 +182,7 @@ public class Order : BaseEntity
 
     public void UpdatePhone(PhoneNumber phone)
     {
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se puede actualizar el numero de contacto de contacto en pedidos pendientes.");
 
         Phone = phone;
@@ -193,10 +191,12 @@ public class Order : BaseEntity
 
     public void UpdateClientName(string clientName)
     {
-        if (Status != OrderStatus.Pending)
+        if (Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se puede actualizar el nombre del cliente en pedidos pendientes.");
 
         ClientName = clientName;
         MarkAsUpdated();
     }
+
+
 }

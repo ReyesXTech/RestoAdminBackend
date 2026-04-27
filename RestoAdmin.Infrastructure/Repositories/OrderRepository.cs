@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
-using RestoAdmin.Application.Features.Order;
 using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Infrastructure.Persistence;
-using RestoAdmin.Infrastructure.Services;
+
 
 namespace RestoAdmin.Infrastructure.Repositories;
 
@@ -41,24 +41,28 @@ public class OrderRepository : IOrderRepository
         var query = _context.Orders.AsNoTracking().AsQueryable();
 
         if (fromDate.HasValue)
-            query = query.Where(o => o.OrderTimeUtc >= fromDate.Value);
+            query = query.Where(o => o.CreationAtUtc >= fromDate.Value);
         if (toDate.HasValue)
-            query = query.Where(o => o.OrderTimeUtc < toDate.Value.AddDays(1));
+            query = query.Where(o => o.CreationAtUtc < toDate.Value.AddDays(1));
         if (status.HasValue)
             query = query.Where(o => o.Status == status.Value);
 
         if (onlyTodayPendingReady == true)
         {
             var today = DateTime.UtcNow.Date;
-            query = query.Where(o => (o.Status == OrderStatus.Pending || o.Status == OrderStatus.Ready) &&
-                                     o.OrderTimeUtc >= today && o.OrderTimeUtc < today.AddDays(1));
+            query = query.Where(o => (o.Status == OrderStatus.Pendiente || o.Status == OrderStatus.Listo) &&
+                                     o.CreationAtUtc >= today && o.CreationAtUtc < today.AddDays(1));
         }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             query = query.Where(o =>
                 EF.Functions.ILike(o.ClientName, $"%{searchTerm}%") ||
-                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%"));
+                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.City, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.Municipality, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.Street, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.AdditionalInfo, $"%{searchTerm}%"));
         }
 
         var totalCount = await query.CountAsync(ct);
@@ -67,11 +71,11 @@ public class OrderRepository : IOrderRepository
         IOrderedQueryable<Order> orderedQuery;
         if (onlyTodayPendingReady == true)
         {
-            orderedQuery = query.OrderBy(o => o.DesiredDeliveryTimeUtc);
+            orderedQuery = query.OrderBy(o => o.DesiredDeliveryAtUtc);
         }
         else
         {
-            orderedQuery = query.OrderByDescending(o => o.OrderTimeUtc);
+            orderedQuery = query.OrderByDescending(o => o.CreationAtUtc);
         }
 
         var items = await orderedQuery
@@ -95,12 +99,20 @@ public class OrderRepository : IOrderRepository
                 TotalAmount = o.Total.Amount,
                 TotalCurrency = o.Total.Currency,
                 Status = o.Status,
-                OrderTimeUtc = o.OrderTimeUtc,
-                DesiredDeliveryTimeUtc = o.DesiredDeliveryTimeUtc,
-                ReadyTimeUtc = o.ReadyTimeUtc,
-                CanceledTimeUtc = o.CanceledTimeUtc
+                // Convertir de UTC a local
+                CreationAtLocalTime = _dateTimeProvider.ConvertToLocal(o.CreationAtUtc),
+                DesiredDeliveryTimeAtLocal = _dateTimeProvider.ConvertToLocal(o.DesiredDeliveryAtUtc),
+                ReadyTimeAtLocal = o.ReadyAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(o.ReadyAtUtc.Value) : null,
+                CanceledTimeAtLocal = o.CanceledAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(o.CanceledAtUtc.Value) : null
             })
             .ToListAsync(ct);
+
+        // Formateamos el teléfono para visualización
+        foreach (var item in items)
+        {
+            item.Phone = PhoneNumber.FormatForDisplay(item.Phone);
+        }
+
 
         return new PagedResult<OrderListItemDto>(items, totalCount, page, pageSize);
     }

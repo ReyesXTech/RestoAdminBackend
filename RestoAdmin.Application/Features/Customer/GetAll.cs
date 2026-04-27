@@ -18,21 +18,26 @@ public class GetAllCustomersQueryHandler : IRequestHandler<GetAllCustomersQuery,
     public async Task<IReadOnlyList<CustomerDto>> Handle(GetAllCustomersQuery request, CancellationToken cancellationToken)
     {
         var customers = await _customerRepository.GetAllAsync(cancellationToken);
+        var customerIds = customers.Select(c => c.Id).ToList();
 
-        // Mapeo a DTO 
+        // Obtener el conteo de pedidos para cada cliente
+        var orderCounts = await _customerRepository.GetOrderCountsAsync(customerIds, cancellationToken);
+
         return customers.Select(c => new CustomerDto(
             c.Id,
             c.FullName,
-            c.Phone.Value,
-            c.DefaultAddress.ToString() // o devolver objeto Address si el DTO lo soporta
+            c.Phone?.ToDisplayString(),
+            c.DefaultAddress.ToString(),
+            orderCounts.TryGetValue(c.Id, out var count) ? count : 0
         )).ToList();
     }
 }
 
-// DTO simple (puedes moverlo a Common/Models si se reutiliza)
+// DTO actualizado con OrderCount
 public record CustomerDto(
     Guid Id,
     string FullName,
     string Phone,
-    string DefaultAddress
+    string DefaultAddress,
+    int OrderCount
 );

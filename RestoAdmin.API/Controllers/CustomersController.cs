@@ -1,11 +1,13 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Features.Customer;
+using System.Numerics;
 
 namespace RestoAdmin.API.Controllers;
 
-[Authorize] // Por defecto, requiere JWT para todo
+[Authorize]
 public class CustomersController : ApiControllerBase
 {
     [HttpPost]
@@ -16,8 +18,7 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
-    [JwtOrApiKey] // JWT o API Key
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<CustomerResponse>> GetById(Guid id)
     {
         var customer = await Mediator.Send(new GetCustomerByIdQuery(id));
@@ -25,8 +26,7 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("by-phone/{phone}")]
-    [AllowAnonymous]
-    [JwtOrApiKey] // JWT o API Key
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<CustomerResponse?>> GetByPhone(string phone)
     {
         var customer = await Mediator.Send(new GetCustomerByPhoneQuery(phone));
@@ -34,19 +34,18 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet]
-    [AllowAnonymous]
-    [JwtOrApiKey] // JWT o API Key
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<IReadOnlyList<CustomerDto>>> GetAll()
     {
         var customers = await Mediator.Send(new GetAllCustomersQuery());
         return Ok(customers);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, UpdateCustomerCommand command)
+    [HttpPut("\"by-phone/{phone}\"")]
+    public async Task<IActionResult> Update(string phone, UpdateCustomerCommand command)
     {
-        if (id != command.Id)
-            return BadRequest("ID mismatch");
+        if (phone != command.Phone)
+            return BadRequest("El teléfono de la URL no coincide con el del cuerpo.");
 
         await Mediator.Send(command);
         return NoContent();

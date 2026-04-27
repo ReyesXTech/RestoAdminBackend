@@ -12,13 +12,16 @@ public class GetDraftOrderByIdQueryHandler : IRequestHandler<GetDraftOrderByIdQu
 {
     private readonly IDraftOrderRepository _draftOrderRepository;
     private readonly ICurrentExchangeRateRepository _exchangeRateRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
     public GetDraftOrderByIdQueryHandler(
         IDraftOrderRepository draftOrderRepository,
-        ICurrentExchangeRateRepository exchangeRateRepository)
+        ICurrentExchangeRateRepository exchangeRateRepository,
+         IDateTimeProvider dateTimeProvider)
     {
         _draftOrderRepository = draftOrderRepository;
         _exchangeRateRepository = exchangeRateRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<DraftOrderResponse> Handle(GetDraftOrderByIdQuery request, CancellationToken cancellationToken)
@@ -37,18 +40,17 @@ public class GetDraftOrderByIdQueryHandler : IRequestHandler<GetDraftOrderByIdQu
         decimal totalUsd = rates.UsdToCup > 0 ? totalCup / rates.UsdToCup : 0;
         decimal totalEur = rates.EurToCup > 0 ? totalCup / rates.EurToCup : 0;
 
+
+
+        string city = string.IsNullOrWhiteSpace(draft.DeliveryAddress.City) ? "La Habana" : draft.DeliveryAddress.City;
         // Mapear dirección
         AddressDto? addressDto = null;
         if (draft.DeliveryAddress != null)
         {
             addressDto = new AddressDto(
-                draft.DeliveryAddress.City,
+                city,
                 draft.DeliveryAddress.Municipality,
-                draft.DeliveryAddress.MainStreet,
-                draft.DeliveryAddress.Street1,
-                draft.DeliveryAddress.Street2,
-                draft.DeliveryAddress.HouseNumber,
-                draft.DeliveryAddress.ApartmentNumber,
+                draft.DeliveryAddress.Street,
                 draft.DeliveryAddress.AdditionalInfo
             );
         }
@@ -69,12 +71,16 @@ public class GetDraftOrderByIdQueryHandler : IRequestHandler<GetDraftOrderByIdQu
             );
         }).ToList();
 
+        var desiredDeliveryLocal = draft.DesiredDeliveryAtUtc.HasValue
+            ? _dateTimeProvider.ConvertToLocal(draft.DesiredDeliveryAtUtc.Value)
+            : (DateTime?)null;
+
         return new DraftOrderResponse(
             draft.Id,
             draft.ClientName,
-            draft.Phone?.Value,
+            draft.Phone?.ToDisplayString(),
             addressDto,
-            draft.DesiredDeliveryTimeUtc,
+            desiredDeliveryLocal,
             itemDtos,
             draft.UpdateCustomerName,
             draft.UpdateCustomerAddress,
@@ -92,7 +98,7 @@ public record DraftOrderResponse(
     string? ClientName,
     string? Phone,
     AddressDto? DeliveryAddress,
-    DateTime? DesiredDeliveryTimeUtc,
+    DateTime? DesiredDeliveryTimeAtLocal,
     List<DraftOrderItemDto> Items,
     bool UpdateCustomerName,
     bool UpdateCustomerAddress,

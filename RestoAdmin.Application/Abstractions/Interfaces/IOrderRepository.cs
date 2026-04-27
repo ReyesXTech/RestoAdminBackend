@@ -27,14 +27,14 @@ public record OrderListItemDto
 {
     public Guid Id { get; init; }
     public string ClientName { get; init; } = string.Empty;
-    public string Phone { get; init; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
     public string DeliveryAddress { get; init; } = string.Empty;  
     public List<OrderItemDto> Items { get; init; } = new();       
     public decimal TotalAmount { get; init; }
     public Currency TotalCurrency { get; init; }                   
     public OrderStatus Status { get; init; }
-    public DateTime OrderTimeUtc { get; init; }
-    public DateTime DesiredDeliveryTimeUtc { get; init; }
-    public DateTime? ReadyTimeUtc { get; init; }                  
-    public DateTime? CanceledTimeUtc { get; init; }                
+    public DateTime CreationAtLocalTime { get; init; }
+    public DateTime DesiredDeliveryTimeAtLocal { get; init; }
+    public DateTime? ReadyTimeAtLocal { get; init; }
+    public DateTime? CanceledTimeAtLocal { get; init; }
 }

@@ -86,7 +86,7 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime?>("DesiredDeliveryTimeUtc")
+                    b.Property<DateTime?>("DesiredDeliveryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("UpdateCustomerAddress")
@@ -115,7 +115,7 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<DateTime?>("CanceledTimeUtc")
+                    b.Property<DateTime?>("CanceledAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ClientName")
@@ -127,16 +127,16 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime>("CreationAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("DesiredDeliveryTimeUtc")
+                    b.Property<DateTime>("DesiredDeliveryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTime>("OrderTimeUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("ReadyTimeUtc")
+                    b.Property<DateTime?>("ReadyAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
@@ -149,9 +149,9 @@ namespace RestoAdmin.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId");
+                    b.HasIndex("CreationAtUtc");
 
-                    b.HasIndex("OrderTimeUtc");
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("Status");
 
@@ -370,28 +370,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(500)")
                                 .HasColumnName("Address_AdditionalInfo");
 
-                            b1.Property<string>("ApartmentNumber")
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Address_ApartmentNumber");
-
                             b1.Property<string>("City")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Address_City");
-
-                            b1.Property<string>("HouseNumber")
-                                .IsRequired()
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Address_HouseNumber");
-
-                            b1.Property<string>("MainStreet")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Address_MainStreet");
 
                             b1.Property<string>("Municipality")
                                 .IsRequired()
@@ -399,16 +382,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Address_Municipality");
 
-                            b1.Property<string>("Street1")
+                            b1.Property<string>("Street")
                                 .IsRequired()
                                 .HasMaxLength(200)
                                 .HasColumnType("character varying(200)")
-                                .HasColumnName("Address_Street1");
-
-                            b1.Property<string>("Street2")
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Address_Street2");
+                                .HasColumnName("Address_Street");
 
                             b1.HasKey("CustomerId");
 
@@ -459,28 +437,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(500)")
                                 .HasColumnName("Delivery_AdditionalInfo");
 
-                            b1.Property<string>("ApartmentNumber")
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Delivery_ApartmentNumber");
-
                             b1.Property<string>("City")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Delivery_City");
-
-                            b1.Property<string>("HouseNumber")
-                                .IsRequired()
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Delivery_HouseNumber");
-
-                            b1.Property<string>("MainStreet")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_MainStreet");
 
                             b1.Property<string>("Municipality")
                                 .IsRequired()
@@ -488,16 +449,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Delivery_Municipality");
 
-                            b1.Property<string>("Street1")
+                            b1.Property<string>("Street")
                                 .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_Street1");
-
-                            b1.Property<string>("Street2")
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_Street2");
+                                .HasMaxLength(400)
+                                .HasColumnType("character varying(400)")
+                                .HasColumnName("Delivery_Street");
 
                             b1.HasKey("DraftOrderId");
 
@@ -600,28 +556,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(500)")
                                 .HasColumnName("Delivery_AdditionalInfo");
 
-                            b1.Property<string>("ApartmentNumber")
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Delivery_ApartmentNumber");
-
                             b1.Property<string>("City")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Delivery_City");
-
-                            b1.Property<string>("HouseNumber")
-                                .IsRequired()
-                                .HasMaxLength(50)
-                                .HasColumnType("character varying(50)")
-                                .HasColumnName("Delivery_HouseNumber");
-
-                            b1.Property<string>("MainStreet")
-                                .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_MainStreet");
 
                             b1.Property<string>("Municipality")
                                 .IsRequired()
@@ -629,16 +568,11 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Delivery_Municipality");
 
-                            b1.Property<string>("Street1")
+                            b1.Property<string>("Street")
                                 .IsRequired()
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_Street1");
-
-                            b1.Property<string>("Street2")
-                                .HasMaxLength(200)
-                                .HasColumnType("character varying(200)")
-                                .HasColumnName("Delivery_Street2");
+                                .HasMaxLength(400)
+                                .HasColumnType("character varying(400)")
+                                .HasColumnName("Delivery_Street");
 
                             b1.HasKey("OrderId");
 

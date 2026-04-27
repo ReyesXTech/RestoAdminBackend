@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestoAdmin.API.Attributes;
@@ -9,8 +10,6 @@ namespace RestoAdmin.API.Controllers;
 public class ExchangeRatesController : ApiControllerBase
 {
     [HttpGet("current")]
-    [AllowAnonymous]
-    [JwtOrApiKey]
     public async Task<ActionResult<ExchangeRateResponse>> GetToday()
     {
         var rate = await Mediator.Send(new GetTodayExchangeRateQuery());
@@ -18,6 +17,7 @@ public class ExchangeRatesController : ApiControllerBase
     }
 
     [HttpPut("current")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> UpsertToday(UpsertTodayExchangeRateCommand command)
     {
         await Mediator.Send(command);

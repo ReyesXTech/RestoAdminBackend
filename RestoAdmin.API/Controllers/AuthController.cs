@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +13,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace RestoAdmin.API.Controllers;
 
-[AllowAnonymous]
+
 public class AuthController : ApiControllerBase
 {
     [HttpPost("login")]
+    [AllowAnonymous]
     public async Task<ActionResult<LoginResponse>> Login(LoginCommand command)
     {
         var result = await Mediator.Send(command);
@@ -23,7 +25,7 @@ public class AuthController : ApiControllerBase
     }
 
     [HttpPost("logout")]
-    [Authorize] // Requiere JWT válido (aunque esté a punto de ser revocado)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // Requiere JWT válido (aunque esté a punto de ser revocado)
     public async Task<IActionResult> Logout()
     {
         var authHeader = HttpContext.Request.Headers.Authorization.ToString();
@@ -49,6 +51,7 @@ public class AuthController : ApiControllerBase
 
     #if DEBUG
     [HttpPost("seed")]
+    [AllowAnonymous]
     public async Task<IActionResult> SeedAsync()
     {
 

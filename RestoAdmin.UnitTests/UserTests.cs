@@ -23,14 +23,14 @@ public class UserTests
     public void CreateUser_NullName_Throws()
     {
         var phone = PhoneNumber.Create("+5351234567");
-        Assert.Throws<ArgumentNullException>(() => new User(null!, UserRole.Operator, "hash", phone));
+        Assert.Throws<ArgumentNullException>(() => new User(null!, UserRole.Operador, "hash", phone));
     }
 
     [Fact]
     public void UpdateProfile_ChangesNameAndPhone()
     {
         var phone = PhoneNumber.Create("+5351234567");
-        var user = new User("John", UserRole.Operator, "hash", phone);
+        var user = new User("John", UserRole.Operador, "hash", phone);
         var newPhone = PhoneNumber.Create("+5361234567");
         user.UpdateProfile("Jane", newPhone);
         Assert.Equal("Jane", user.FullName);
@@ -41,7 +41,7 @@ public class UserTests
     public void UpdatePassword_Empty_Throws()
     {
         var phone = PhoneNumber.Create("+5351234567");
-        var user = new User("John", UserRole.Operator, "hash", phone);
+        var user = new User("John", UserRole.Operador, "hash", phone);
         Assert.Throws<DomainValidationException>(() => user.UpdatePassword(string.Empty));
     }
 }

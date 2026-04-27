@@ -41,16 +41,17 @@ public class PhoneNumberTests
     }
 
     [Fact]
-    public void Create_NonCubanNumber_Throws()
+    public void Create_FixedLine_DoesNotThrow()
     {
-        Assert.Throws<DomainValidationException>(() => PhoneNumber.Create("+12345678901"));
+        var ex = Record.Exception(() => PhoneNumber.Create("+5371234567"));
+        Assert.Null(ex);
     }
 
     [Fact]
-    public void Create_FixedLine_Throws()
+    public void Create_NonCubanNumber_DoesNotThrow()
     {
-        // Número fijo cubano (empieza con 7) no permitido
-        Assert.Throws<DomainValidationException>(() => PhoneNumber.Create("+5371234567"));
+        var ex = Record.Exception(() => PhoneNumber.Create("+12345678901"));
+        Assert.Null(ex);
     }
 
     [Fact]

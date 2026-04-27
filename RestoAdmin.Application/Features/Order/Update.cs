@@ -15,56 +15,64 @@ public record UpdateOrderCommand(
     string ClientName,
     string Phone,
     AddressDto DeliveryAddress,
-    DateTime DesiredDeliveryTimeUtc,
+    DateTime DesiredDeliveryTimeAtLocal,
     List<UpdateOrderItemDto> Items
 ) : IRequest;
 
-
-
 public record UpdateOrderItemDto(
     Guid ProductId,
-    string ProductName,
-    int Quantity,
-    decimal UnitPriceAmount,
-    Currency UnitPriceCurrency
+    int Quantity
 );
 
 public class UpdateOrderCommandValidator : AbstractValidator<UpdateOrderCommand>
 {
-    public UpdateOrderCommandValidator()
+    private readonly IDateTimeProvider _dateTimeProvider;
+
+    public UpdateOrderCommandValidator(IDateTimeProvider dateTimeProvider)
     {
+        _dateTimeProvider = dateTimeProvider;
+
         RuleFor(x => x.OrderId).NotEmpty();
         RuleFor(x => x.ClientName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Phone).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.DesiredDeliveryTimeUtc).GreaterThan(DateTime.UtcNow);
+        // Validación de la hora (ahora viene en local)
+        RuleFor(x => x.DesiredDeliveryTimeAtLocal)
+            .Must(BeValidDeliveryTime)
+            .WithMessage("La hora de entrega debe ser futura y corresponder al día de hoy en Cuba.");
         RuleFor(x => x.Items).NotEmpty();
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(i => i.ProductId).NotEmpty();
-            item.RuleFor(i => i.ProductName).NotEmpty().MaximumLength(200);
             item.RuleFor(i => i.Quantity).GreaterThan(0);
-            item.RuleFor(i => i.UnitPriceAmount).GreaterThan(0);
-            // ... otras reglas
-            item.RuleFor(i => i.UnitPriceCurrency)
-                .IsInEnum()
-                .WithMessage("La moneda debe ser CUP, USD o EUR.");
         });
         // Validación de dirección
-        RuleFor(x => x.DeliveryAddress.City).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.DeliveryAddress.City).MaximumLength(100);
         RuleFor(x => x.DeliveryAddress.Municipality).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.DeliveryAddress.MainStreet).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.DeliveryAddress.Street1).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.DeliveryAddress.HouseNumber).NotEmpty().MaximumLength(50);
+        RuleFor(x => x.DeliveryAddress.Street).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.DeliveryAddress.AdditionalInfo).MaximumLength(200);
+    }
+
+    private bool BeValidDeliveryTime(DateTime localTime)
+    {
+        var localNow = _dateTimeProvider.LocalNow;
+        return localTime > localNow && localTime.Date == localNow.Date;
     }
 }
 
 public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand>
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public UpdateOrderCommandHandler(IOrderRepository orderRepository)
+    public UpdateOrderCommandHandler(
+        IOrderRepository orderRepository,
+        IProductRepository productRepository,
+        IDateTimeProvider dateTimeProvider)
     {
         _orderRepository = orderRepository;
+        _productRepository = productRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task Handle(UpdateOrderCommand request, CancellationToken cancellationToken)
@@ -73,64 +81,66 @@ public class UpdateOrderCommandHandler : IRequestHandler<UpdateOrderCommand>
         if (order is null)
             throw new NotFoundException(nameof(Order), request.OrderId);
 
-        if (order.Status != OrderStatus.Pending)
+        if (order.Status != OrderStatus.Pendiente)
             throw new DomainException("Solo se pueden editar pedidos en estado Pendiente.");
+
+        // Validación con hora local (ya viene en hora de Cuba, sin convertir)
+        var localTime = request.DesiredDeliveryTimeAtLocal;
+        var localNow = _dateTimeProvider.LocalNow;
+
+        if (localTime <= localNow)
+            throw new DomainException("La hora de entrega debe ser futura.");
+        if (localTime.Date != localNow.Date)
+            throw new DomainException("La entrega solo puede programarse para hoy.");
 
         // Actualizar información de contacto y dirección
         var phone = PhoneNumber.Create(request.Phone);
         order.UpdatePhone(phone);
-        order.UpdateClientName(request.ClientName); 
+        order.UpdateClientName(request.ClientName);
 
+        string city = string.IsNullOrWhiteSpace(request.DeliveryAddress.City) ? "La Habana" : request.DeliveryAddress.City;
         var address = Address.Create(
-            request.DeliveryAddress.MainStreet,
-            request.DeliveryAddress.City,
+            city,
             request.DeliveryAddress.Municipality,
-            request.DeliveryAddress.Street1,
-            request.DeliveryAddress.Street2,
-            request.DeliveryAddress.HouseNumber,
-            request.DeliveryAddress.ApartmentNumber,
+            request.DeliveryAddress.Street,
             request.DeliveryAddress.AdditionalInfo
         );
         order.UpdateDeliveryAddress(address);
 
-        order.UpdateDesiredDeliveryTime(request.DesiredDeliveryTimeUtc);
+        // Convertir la hora local a UTC para almacenar correctamente en base de datos
+        var utcDesiredDelivery = _dateTimeProvider.ConvertLocalToUtc(localTime);
+        order.UpdateDesiredDeliveryTime(utcDesiredDelivery);
 
-        // Sincronizar ítems: eliminamos los que no están en la nueva lista y actualizamos/agregamos
-        var currentItemIds = order.Items.Select(i => i.ProductId).ToHashSet();
-        var newItemIds = request.Items.Select(i => i.ProductId).ToHashSet();
+        // Sincronizar ítems (reemplazo inteligente sin borrado total)
+        var requestProductIds = request.Items.Select(i => i.ProductId).ToHashSet();
+        var existingItemsDict = order.Items.ToDictionary(i => i.ProductId);
 
-        // Eliminar ítems que ya no vienen
-        foreach (var productId in currentItemIds.Except(newItemIds))
+        // 1. Eliminar los que ya no vienen en la solicitud
+        var itemsToRemove = order.Items.Where(i => !requestProductIds.Contains(i.ProductId)).ToList();
+        foreach (var item in itemsToRemove)
         {
-            order.RemoveItem(productId);
+            order.RemoveItem(item.ProductId);
         }
 
-        // Agregar o actualizar ítems
+        // 2. Procesar los ítems de la solicitud
         foreach (var itemDto in request.Items)
         {
-            var unitPrice = Money.Create(itemDto.UnitPriceAmount, itemDto.UnitPriceCurrency);
+            var product = await _productRepository.GetByIdAsync(itemDto.ProductId, cancellationToken);
+            if (product is null)
+                throw new NotFoundException(nameof(Product), itemDto.ProductId);
+            if (!product.IsActive)
+                throw new DomainException($"El producto '{product.Name}' no está disponible.");
 
-
-            var existingItem = order.Items.FirstOrDefault(i => i.ProductId == itemDto.ProductId);
-            if (existingItem != null)
+            if (existingItemsDict.TryGetValue(itemDto.ProductId, out var existingItem))
             {
-                // Actualizar cantidad (y nombre/precio si se desea, aunque el método actual no lo permite)
-                // Asumimos que el nombre y precio no deberían cambiar, pero si lo hacen podríamos forzar eliminación y adición.
                 if (existingItem.Quantity != itemDto.Quantity)
                 {
                     order.UpdateItemQuantity(itemDto.ProductId, itemDto.Quantity);
                 }
-                // Si el nombre o precio cambiaron, la forma más segura es eliminar y agregar de nuevo.
-                if (existingItem.ProductName != itemDto.ProductName || existingItem.UnitPrice != unitPrice)
-                {
-                    order.RemoveItem(itemDto.ProductId);
-                    var newItem = new OrderItem(itemDto.ProductId, itemDto.ProductName, itemDto.Quantity, unitPrice);
-                    order.AddItem(newItem);
-                }
             }
             else
             {
-                var newItem = new OrderItem(itemDto.ProductId, itemDto.ProductName, itemDto.Quantity, unitPrice);
+                var newItem = new OrderItem(product.Id, product.Name, itemDto.Quantity, product.Price);
                 order.AddItem(newItem);
             }
         }

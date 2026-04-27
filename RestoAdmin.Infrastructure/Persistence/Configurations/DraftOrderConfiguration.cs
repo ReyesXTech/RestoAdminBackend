@@ -11,7 +11,7 @@ public class DraftOrderConfiguration : IEntityTypeConfiguration<DraftOrder>
         builder.HasKey(o => o.Id);
 
         builder.Property(o => o.ClientName).HasMaxLength(200);
-        builder.Property(o => o.DesiredDeliveryTimeUtc);
+        builder.Property(o => o.DesiredDeliveryAtUtc);
 
         builder.Property(d => d.ConfirmedOrderId).IsRequired(false);
         builder.HasIndex(d => d.ConfirmedOrderId);
@@ -26,11 +26,7 @@ public class DraftOrderConfiguration : IEntityTypeConfiguration<DraftOrder>
         {
             address.Property(a => a.City).HasColumnName("Delivery_City").HasMaxLength(100);
             address.Property(a => a.Municipality).HasColumnName("Delivery_Municipality").HasMaxLength(100);
-            address.Property(a => a.MainStreet).HasColumnName("Delivery_MainStreet").HasMaxLength(200);
-            address.Property(a => a.Street1).HasColumnName("Delivery_Street1").HasMaxLength(200);
-            address.Property(a => a.Street2).HasColumnName("Delivery_Street2").HasMaxLength(200);
-            address.Property(a => a.HouseNumber).HasColumnName("Delivery_HouseNumber").HasMaxLength(50);
-            address.Property(a => a.ApartmentNumber).HasColumnName("Delivery_ApartmentNumber").HasMaxLength(50);
+            address.Property(a => a.Street).HasColumnName("Delivery_Street").HasMaxLength(400);
             address.Property(a => a.AdditionalInfo).HasColumnName("Delivery_AdditionalInfo").HasMaxLength(500);
         });
 

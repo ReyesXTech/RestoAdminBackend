@@ -7,7 +7,7 @@ using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Application.Features.DraftOrder;
 
-public record SetDraftOrderDeliveryTimeCommand(Guid DraftOrderId, DateTime UtcTime) : IRequest;
+public record SetDraftOrderDeliveryTimeCommand(Guid DraftOrderId, DateTime DeliveryTimeLocal) : IRequest;
 
 public class SetDraftOrderDeliveryTimeValidator : AbstractValidator<SetDraftOrderDeliveryTimeCommand>
 {
@@ -18,14 +18,13 @@ public class SetDraftOrderDeliveryTimeValidator : AbstractValidator<SetDraftOrde
         _dateTimeProvider = dateTimeProvider;
 
         RuleFor(x => x.DraftOrderId).NotEmpty();
-        RuleFor(x => x.UtcTime)
+        RuleFor(x => x.DeliveryTimeLocal)
            .Must(BeValidDeliveryTime)
            .WithMessage("La hora de entrega debe ser futura y corresponder al día de hoy en Cuba.");
     }
 
-    private bool BeValidDeliveryTime(DateTime utcTime)
+    private bool BeValidDeliveryTime(DateTime localTime)
     {
-        var localTime = _dateTimeProvider.ConvertToLocal(utcTime);
         var localNow = _dateTimeProvider.LocalNow;
         return localTime > localNow && localTime.Date == localNow.Date;
     }
@@ -50,16 +49,18 @@ public class SetDraftOrderDeliveryTimeHandler : IRequestHandler<SetDraftOrderDel
         var draft = await _draftOrderRepository.GetByIdAsync(request.DraftOrderId, cancellationToken)
             ?? throw new NotFoundException(nameof(Domain.Entities.DraftOrder), request.DraftOrderId);
 
-        // Validación usando el provider
-        var localTime = _dateTimeProvider.ConvertToLocal(request.UtcTime);
+        // Validación directa sobre hora local
+        var localTime = request.DeliveryTimeLocal;
         var localNow = _dateTimeProvider.LocalNow;
-
         if (localTime <= localNow)
             throw new DomainException("La hora de entrega debe ser futura.");
         if (localTime.Date != localNow.Date)
             throw new DomainException("La entrega solo puede programarse para hoy.");
 
-        draft.SetDesiredDeliveryTime(request.UtcTime);
+        // Convertir a UTC para almacenar
+        var utcTime = _dateTimeProvider.ConvertLocalToUtc(localTime);
+
+        draft.SetDesiredDeliveryTime(utcTime);
         await _draftOrderRepository.UpdateAsync(draft, cancellationToken);
     }
 }

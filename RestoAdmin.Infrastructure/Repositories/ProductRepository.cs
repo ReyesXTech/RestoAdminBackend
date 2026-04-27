@@ -36,10 +36,10 @@ public class ProductRepository : IProductRepository
         // Búsqueda por nombre o descripción (insensible a mayúsculas/minúsculas)
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            // Usamos ILike para PostgreSQL (equivale a LIKE pero insensible a mayúsculas)
             query = query.Where(p =>
                 EF.Functions.ILike(p.Name, $"%{searchTerm}%") ||
-                EF.Functions.ILike(p.Description, $"%{searchTerm}%"));
+                EF.Functions.ILike(p.Description, $"%{searchTerm}%") ||
+                EF.Functions.ILike(p.DetailedDescription, $"%{searchTerm}%"));
         }
 
         if (category.HasValue)

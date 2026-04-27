@@ -4,51 +4,26 @@ using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Application.Common.Models;
 
 namespace RestoAdmin.Application.Features.Customer;
 
 public record UpdateCustomerCommand(
-    Guid Id,
     string FullName,
     string Phone,
-    string City,
-    string Municipality,
-    string MainStreet,
-    string Street1,
-    string? Street2,
-    string HouseNumber,
-    string? ApartmentNumber,
-    string? AdditionalInfo
+    AddressDto Address
 ) : IRequest;
 
 public class UpdateCustomerCommandValidator : AbstractValidator<UpdateCustomerCommand>
 {
     public UpdateCustomerCommandValidator()
     {
-        RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Phone).NotEmpty();
-        RuleFor(x => x.City).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Municipality).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.MainStreet).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Street1)
-            .MaximumLength(200);
-        RuleFor(x => x.Street2)
-            .MaximumLength(200);
-
-        // Al menos una calle no vacía
-        RuleFor(x => x)
-            .Must(x => !string.IsNullOrWhiteSpace(x.Street1) || !string.IsNullOrWhiteSpace(x.Street2))
-            .WithMessage("Debe proporcionar al menos una calle (Calle 1 o Calle 2).");
-        RuleFor(x => x.HouseNumber)
-            .NotEmpty().MaximumLength(50)
-            .Matches(@"\d").WithMessage("El número de casa debe contener al menos un número.");
-
-        RuleFor(x => x.ApartmentNumber)
-            .MaximumLength(50)
-            .Matches(@"\d").When(x => !string.IsNullOrEmpty(x.ApartmentNumber))
-            .WithMessage("El número de apartamento debe contener al menos un número.");
-        RuleFor(x => x.AdditionalInfo).MaximumLength(500);
+        RuleFor(x => x.Address.City).MaximumLength(100);
+        RuleFor(x => x.Address.Municipality).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.Address.Street).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Address.AdditionalInfo).MaximumLength(500);
     }
 }
 
@@ -61,35 +36,23 @@ public class UpdateCustomerCommandHandler : IRequestHandler<UpdateCustomerComman
         _customerRepository = customerRepository;
     }
 
-    public async Task Handle(UpdateCustomerCommand request, CancellationToken cancellationToken)
+    public async Task Handle(UpdateCustomerCommand request, CancellationToken ct)
     {
-        var customer = await _customerRepository.GetByIdAsync(request.Id, cancellationToken);
+        // Se busca al cliente por teléfono
+        var customer = await _customerRepository.GetByPhoneAsync(request.Phone, ct);
         if (customer is null)
-            throw new NotFoundException(nameof(Customer), request.Id);
+            throw new NotFoundException(nameof(Customer), request.Phone);
 
-        // Verificar si el teléfono cambió y si el nuevo ya existe en otro cliente
-        if (customer.Phone.Value != request.Phone)
-        {
-            var existingWithPhone = await _customerRepository.GetByPhoneAsync(request.Phone, cancellationToken);
-            if (existingWithPhone is not null && existingWithPhone.Id != request.Id)
-                throw new ValidationException("Ya existe otro cliente con ese número de teléfono.");
-        }
+        // Si el teléfono cambió? (en este diseño no puede cambiar, porque el teléfono es el identificador)
+        // Simplemente actualizamos los datos manteniendo el mismo teléfono.
 
+        string city = string.IsNullOrWhiteSpace(request.Address.City) ? "La Habana" : request.Address.City;
         var phone = PhoneNumber.Create(request.Phone);
-        var address = Address.Create(
-            request.MainStreet,
-            request.City,
-            request.Municipality,
-            request.Street1,
-            request.Street2,
-            request.HouseNumber,
-            request.ApartmentNumber,
-            request.AdditionalInfo
-        );
+        var address = Address.Create(city, request.Address.Municipality, request.Address.Street, request.Address.AdditionalInfo);
 
         customer.UpdateName(request.FullName);
         customer.UpdateContact(phone, address);
 
-        await _customerRepository.UpdateAsync(customer, cancellationToken);
+        await _customerRepository.UpdateAsync(customer, ct);
     }
 }

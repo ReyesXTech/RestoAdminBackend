@@ -1,7 +1,6 @@
 using FluentValidation;
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
-using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;

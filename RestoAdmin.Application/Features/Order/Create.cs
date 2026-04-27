@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
@@ -11,15 +12,8 @@ namespace RestoAdmin.Application.Features.Order;
 public record CreateOrderCommand(
     string ClientName,
     string Phone,
-    string City,
-    string Municipality,
-    string MainStreet,
-    string Street1,
-    string? Street2,
-    string HouseNumber,
-    string? ApartmentNumber,
-    string? AdditionalInfo,
-    DateTime DesiredDeliveryTimeUtc,
+    AddressDto DeliveryAddress,
+    DateTime DesiredDeliveryTimeAtLocal,
     List<CreateOrderItemDto> Items
 ) : IRequest<Guid>;
 
@@ -38,29 +32,14 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 
         RuleFor(x => x.ClientName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Phone).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.City).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Municipality).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.MainStreet).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Street1)
-            .MaximumLength(200);
-        RuleFor(x => x.Street2)
-            .MaximumLength(200);
-
-        // Al menos una calle no vacía
-        RuleFor(x => x)
-            .Must(x => !string.IsNullOrWhiteSpace(x.Street1) || !string.IsNullOrWhiteSpace(x.Street2))
-            .WithMessage("Debe proporcionar al menos una calle (Calle 1 o Calle 2).");
-        RuleFor(x => x.HouseNumber)
-            .NotEmpty().MaximumLength(50)
-            .Matches(@"\d").WithMessage("El número de casa debe contener al menos un número.");
-
-        RuleFor(x => x.ApartmentNumber)
-            .MaximumLength(50)
-            .Matches(@"\d").When(x => !string.IsNullOrEmpty(x.ApartmentNumber))
-            .WithMessage("El número de apartamento debe contener al menos un número.");
-        RuleFor(x => x.DesiredDeliveryTimeUtc)
+        RuleFor(x => x.DeliveryAddress.City).MaximumLength(100);
+        RuleFor(x => x.DeliveryAddress.Municipality).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.DeliveryAddress.Street).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.DeliveryAddress.AdditionalInfo).MaximumLength(500);
+        RuleFor(x => x.DesiredDeliveryTimeAtLocal)
             .Must(BeValidDeliveryTime)
             .WithMessage("La hora de entrega debe ser futura y corresponder al día de hoy en Cuba.");
+
         RuleFor(x => x.Items).NotEmpty();
         RuleForEach(x => x.Items).ChildRules(item =>
         {
@@ -69,9 +48,8 @@ public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
         });
     }
 
-    private bool BeValidDeliveryTime(DateTime utcTime)
+    private bool BeValidDeliveryTime(DateTime localTime)
     {
-        var localTime = _dateTimeProvider.ConvertToLocal(utcTime);
         var localNow = _dateTimeProvider.LocalNow;
         return localTime > localNow && localTime.Date == localNow.Date;
     }
@@ -98,24 +76,27 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
 
     public async Task<Guid> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
-        // Validación adicional de hora de entrega
-        var localTime = _dateTimeProvider.ConvertToLocal(request.DesiredDeliveryTimeUtc);
+        // 1. Convertir la fecha recibida (que representa hora local de Cuba) a UTC
+        var utcDesiredDelivery = _dateTimeProvider.ConvertLocalToUtc(request.DesiredDeliveryTimeAtLocal);
+        var utcNow = _dateTimeProvider.UtcNow;
+
+        // 2. Validar usando la hora local (opcional, puedes validar con UTC directamente)
+        var localDesired = _dateTimeProvider.ConvertToLocal(utcDesiredDelivery);
         var localNow = _dateTimeProvider.LocalNow;
-        if (localTime <= localNow)
+        if (localDesired <= localNow)
             throw new DomainException("La hora de entrega debe ser futura.");
-        if (localTime.Date != localNow.Date)
+        if (localDesired.Date != localNow.Date)
             throw new DomainException("La entrega solo puede programarse para hoy.");
 
         var phone = PhoneNumber.Create(request.Phone);
+
+        string city = string.IsNullOrWhiteSpace(request.DeliveryAddress.City) ? "La Habana" : request.DeliveryAddress.City;
+
         var address = Address.Create(
-            request.MainStreet,
-            request.City,
-            request.Municipality,
-            request.Street1,
-            request.Street2,
-            request.HouseNumber,
-            request.ApartmentNumber,
-            request.AdditionalInfo
+            city,
+            request.DeliveryAddress.Municipality,
+            request.DeliveryAddress.Street,
+            request.DeliveryAddress.AdditionalInfo
         );
 
         // 1. Verificar cliente
@@ -133,7 +114,9 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
             request.ClientName,
             phone,
             address,
-            request.DesiredDeliveryTimeUtc
+            utcDesiredDelivery,
+            utcNow 
+
         );
 
         // 4. Procesar ítems

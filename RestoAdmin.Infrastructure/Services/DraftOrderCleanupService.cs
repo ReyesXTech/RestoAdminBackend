@@ -50,12 +50,12 @@ public class DraftOrderCleanupService : BackgroundService
                     {
                         // Borrador confirmado: verificar estado de la orden asociada
                         var order = await orderRepository.GetByIdAsync(draft.ConfirmedOrderId.Value, stoppingToken);
-                        if (order == null || order.Status != OrderStatus.Pending)
+                        if (order == null || order.Status != OrderStatus.Pendiente)
                         {
                             // La orden no existe o ya no está pendiente -> el borrador ya no es modificable
                             draftsToDelete.Add(draft);
                         }
-                        // Si la orden está Pending, el borrador se conserva
+                        // Si la orden está Pendiente, el borrador se conserva
                     }
                 }
 

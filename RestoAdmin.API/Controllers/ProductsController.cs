@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestoAdmin.API.Attributes;
@@ -11,6 +12,7 @@ namespace RestoAdmin.API.Controllers;
 public class ProductsController : ApiControllerBase
 {
     [HttpPost]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<Guid>> Create(CreateProductCommand command)
     {
         var productId = await Mediator.Send(command);
@@ -18,6 +20,7 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/status")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> ToggleStatus(Guid id, ToggleProductStatusCommand command)
     {
         if (id != command.Id)
@@ -28,8 +31,7 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
-    [AllowAnonymous]
-    [JwtOrApiKey] // JWT o API Key (Agente IA)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<ProductResponse>> GetById(Guid id)
     {
         var product = await Mediator.Send(new GetProductByIdQuery(id));
@@ -37,8 +39,7 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpGet]
-    [AllowAnonymous]
-    [JwtOrApiKey] // JWT o API Key (Agente IA)
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<PagedResult<ProductResponse>>> GetScroll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -52,6 +53,7 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> Update(Guid id, UpdateProductCommand command)
     {
         if (id != command.Id)
@@ -62,6 +64,7 @@ public class ProductsController : ApiControllerBase
     }
 
     [HttpDelete("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await Mediator.Send(new DeleteProductCommand(id));

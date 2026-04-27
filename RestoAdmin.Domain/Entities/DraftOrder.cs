@@ -10,7 +10,7 @@ public class DraftOrder : BaseEntity
     public string? ClientName { get; private set; }
     public PhoneNumber? Phone { get; private set; }
     public Address? DeliveryAddress { get; private set; }
-    public DateTime? DesiredDeliveryTimeUtc { get; private set; }
+    public DateTime? DesiredDeliveryAtUtc { get; private set; }
 
     public bool UpdateCustomerName { get; private set; }
     public bool UpdateCustomerAddress { get; private set; }
@@ -52,7 +52,7 @@ public class DraftOrder : BaseEntity
 
     public void SetDesiredDeliveryTime(DateTime utcTime)
     {
-        DesiredDeliveryTimeUtc = utcTime;
+        DesiredDeliveryAtUtc = utcTime;
         MarkAsUpdated();
     }
 
@@ -111,5 +111,5 @@ public class DraftOrder : BaseEntity
         Phone != null &&
         DeliveryAddress != null &&
         _items.Any() &&
-        DesiredDeliveryTimeUtc.HasValue;
+        DesiredDeliveryAtUtc.HasValue;
 }

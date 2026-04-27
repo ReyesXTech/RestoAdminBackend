@@ -43,6 +43,18 @@ public class CustomerRepository : ICustomerRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<Dictionary<Guid, int>> GetOrderCountsAsync(IEnumerable<Guid> customerIds, CancellationToken ct = default)
+    {
+        var counts = await _context.Orders
+            .Where(o => customerIds.Contains(o.CustomerId))
+            .GroupBy(o => o.CustomerId)
+            .Select(g => new { CustomerId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        return counts.ToDictionary(x => x.CustomerId, x => x.Count);
+    }
+
+
     public async Task<Guid> CreateAsync(Customer customer, CancellationToken ct = default)
     {
         await _context.Customers.AddAsync(customer, ct);

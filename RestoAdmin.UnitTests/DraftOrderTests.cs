@@ -10,7 +10,7 @@ namespace RestoAdmin.UnitTests;
 public class DraftOrderTests
 {
     private readonly PhoneNumber _phone = PhoneNumber.Create("+5351234567");
-    private readonly Address _address = Address.Create("Main", "City", "Municipality", "S1", null, "123");
+    private readonly Address _address = Address.Create("La Habana", "Plaza", "Calle 23 #123");
 
     [Fact]
     public void CreateWithPhone_SetsPhoneAndId()
