@@ -21,6 +21,11 @@ public interface IOrderRepository
 
     Task<Guid> CreateAsync(Order order, CancellationToken ct = default);
     Task UpdateAsync(Order order, CancellationToken ct = default);
+    Task<List<Order>> GetOrdersForDateRangeAndStatus(
+        DateTime startUtc,
+        DateTime endUtc,
+        OrderStatus status,
+        CancellationToken ct = default);
 }
 
 public record OrderListItemDto
@@ -37,4 +42,5 @@ public record OrderListItemDto
     public DateTime DesiredDeliveryTimeAtLocal { get; init; }
     public DateTime? ReadyTimeAtLocal { get; init; }
     public DateTime? CanceledTimeAtLocal { get; init; }
+
 }

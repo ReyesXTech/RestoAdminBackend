@@ -41,12 +41,14 @@ public class CustomersController : ApiControllerBase
         return Ok(customers);
     }
 
-    [HttpPut("\"by-phone/{phone}\"")]
-    public async Task<IActionResult> Update(string phone, UpdateCustomerCommand command)
+    [HttpPut("by-phone/{phone}")]
+    public async Task<IActionResult> Update(string phone, [FromBody] UpdateCustomerBody body)
     {
-        if (phone != command.Phone)
-            return BadRequest("El teléfono de la URL no coincide con el del cuerpo.");
-
+        var command = new UpdateCustomerCommand(
+            body.FullName,
+            phone,           // ← el teléfono viene solo de la ruta
+            body.Address
+        );
         await Mediator.Send(command);
         return NoContent();
     }

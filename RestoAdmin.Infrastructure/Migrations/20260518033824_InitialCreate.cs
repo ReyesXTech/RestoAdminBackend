@@ -47,29 +47,6 @@ namespace RestoAdmin.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "DraftOrders",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    ClientName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: true),
-                    Delivery_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    Delivery_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
-                    Delivery_Street = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: true),
-                    Delivery_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    DesiredDeliveryAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    UpdateCustomerName = table.Column<bool>(type: "boolean", nullable: false),
-                    UpdateCustomerAddress = table.Column<bool>(type: "boolean", nullable: false),
-                    ConfirmedOrderId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DraftOrders", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "IdempotencyKeys",
                 columns: table => new
                 {
@@ -166,28 +143,6 @@ namespace RestoAdmin.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "DraftOrderItem",
-                columns: table => new
-                {
-                    ProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DraftOrderId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ProductName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Quantity = table.Column<int>(type: "integer", nullable: false),
-                    UnitPriceAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
-                    UnitPriceCurrency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DraftOrderItem", x => new { x.DraftOrderId, x.ProductId });
-                    table.ForeignKey(
-                        name: "FK_DraftOrderItem_DraftOrders_DraftOrderId",
-                        column: x => x.DraftOrderId,
-                        principalTable: "DraftOrders",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "OrderItems",
                 columns: table => new
                 {
@@ -225,11 +180,6 @@ namespace RestoAdmin.Infrastructure.Migrations
                 table: "Customers",
                 column: "Phone_Value",
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_DraftOrders_ConfirmedOrderId",
-                table: "DraftOrders",
-                column: "ConfirmedOrderId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_IdempotencyKeys_ExpiresAtUtc",
@@ -299,9 +249,6 @@ namespace RestoAdmin.Infrastructure.Migrations
                 name: "Customers");
 
             migrationBuilder.DropTable(
-                name: "DraftOrderItem");
-
-            migrationBuilder.DropTable(
                 name: "IdempotencyKeys");
 
             migrationBuilder.DropTable(
@@ -315,9 +262,6 @@ namespace RestoAdmin.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "Users");
-
-            migrationBuilder.DropTable(
-                name: "DraftOrders");
 
             migrationBuilder.DropTable(
                 name: "Orders");

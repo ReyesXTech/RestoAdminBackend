@@ -2,8 +2,6 @@ using FluentValidation;
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
-using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Application.Features.Customer;

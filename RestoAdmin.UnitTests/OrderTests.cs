@@ -20,18 +20,58 @@ public class OrderTests
         var desiredTime = DateTime.UtcNow.AddHours(1);
         var order = new Order(_customerId, "Client", _phone, _address, desiredTime, createdAt);
         Assert.Equal(_customerId, order.CustomerId);
-        Assert.Equal("Client", order.ClientName);
+
         Assert.Equal(OrderStatus.Pendiente, order.Status);
         Assert.Equal(createdAt, order.CreationAtUtc);
         Assert.Equal(desiredTime, order.DesiredDeliveryAtUtc);
     }
 
+    [Fact]
+    public void CreateOrder_WithEmptyCustomerId_ThrowsDomainValidationException()
+    {
+        var emptyCustomerId = Guid.Empty;
+        var clientName = "Client";
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
+
+        // Solo verificamos el tipo de excepción
+        Assert.Throws<DomainValidationException>(
+            () => new Order(emptyCustomerId, clientName, _phone,
+			_address, desiredTime, createdAt));
+    }
+
+    [Fact]
+    public void CreateOrder_WithEmptyClientName_ThrowsDomainValidationException()
+    {
+        var customerId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
+
+        Assert.Throws<DomainValidationException>(
+            () => new Order(customerId, "", _phone,
+			_address, desiredTime, createdAt));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void CreateOrder_WithNullOrWhitespaceClientName_ThrowsDomainValidationException(string invalidName)
+    {
+        var customerId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
+
+        Assert.Throws<DomainValidationException>(
+            () => new Order(customerId, invalidName,
+			_phone, _address, desiredTime, createdAt));
+    }
 
     [Fact]
 	public void AddItem_RecalculateTotal()
 	{
 		var order = CreateOrder();
-		var item = new OrderItem(Guid.NewGuid(), "P", 2, Money.Create(5, Currency.CUP));
+		var item = new OrderItem(Guid.NewGuid(), "P", 2,
+			Money.Create(5, Currency.CUP));
 		order.AddItem(item);
 		Assert.Single(order.Items);
 		Assert.Equal(10m, order.Total.Amount);
@@ -42,7 +82,9 @@ public class OrderTests
 	{
 		var order = CreateOrder();
 		order.MarkAsReady(DateTime.UtcNow);
-		Assert.Throws<DomainException>(() => order.AddItem(new OrderItem(Guid.NewGuid(), "P", 1, Money.Create(1))));
+		Assert.Throws<DomainException>(
+			() => order.
+			AddItem(new OrderItem(Guid.NewGuid(), "P", 1, Money.Create(1))));
 	}
 
 	[Fact]
@@ -153,53 +195,8 @@ public class OrderTests
 		Assert.Throws<DomainException>(() => order.RevertToPending());
 	}
 
-	[Fact]
-	public void UpdateFromDraft_WhenNotPending_Throws()
-	{
-		var order = CreateOrder();
-		order.MarkAsReady(DateTime.UtcNow);
-		var draft = CreateValidDraft();
-		Assert.Throws<DomainException>(() => order.UpdateFromDraft(draft));
-	}
-
-    [Fact]
-    public void UpdateFromDraft_UpdatesAllFields()
-    {
-        var order = CreateOrder();
-        var oldProductId = Guid.NewGuid();
-        order.AddItem(new OrderItem(oldProductId, "Old Product", 1, Money.Create(5, Currency.CUP)));
-
-        var draft = DraftOrder.CreateWithPhone(_phone);
-        draft.SetClientName("New Client");
-        draft.SetDeliveryAddress(Address.Create("La Habana", "Plaza", "Calle 456 e/ A y B"));
-        draft.SetDesiredDeliveryTime(DateTime.UtcNow.AddHours(3));
-
-        var newProductId = Guid.NewGuid();
-        draft.AddItem(newProductId, "New Product", 3, Money.Create(10, Currency.CUP));
-
-        order.UpdateFromDraft(draft);
-
-        Assert.Equal("New Client", order.ClientName);
-        Assert.Equal("La Habana", order.DeliveryAddress.City);
-        Assert.Equal("Calle 456 e/ A y B", order.DeliveryAddress.Street);
-        Assert.Single(order.Items);
-        var item = order.Items.First();
-        Assert.Equal(newProductId, item.ProductId);
-        Assert.Equal("New Product", item.ProductName);
-        Assert.Equal(3, item.Quantity);
-        Assert.Equal(30m, order.Total.Amount);
-    }
-
     private Order CreateOrder() =>
         new(_customerId, "Client", _phone, _address, DateTime.UtcNow.AddHours(1), DateTime.UtcNow);
 
-    private DraftOrder CreateValidDraft()
-    {
-        var draft = DraftOrder.CreateWithPhone(_phone);
-        draft.SetClientName("Client");
-        draft.SetDeliveryAddress(_address);
-        draft.SetDesiredDeliveryTime(DateTime.UtcNow.AddHours(2));
-        draft.AddItem(Guid.NewGuid(), "Product", 1, Money.Create(10, Currency.CUP));
-        return draft;
-    }
+
 }

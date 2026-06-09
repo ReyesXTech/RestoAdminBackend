@@ -140,29 +140,6 @@ public class Order : BaseEntity
         MarkAsUpdated();
     }
 
-    public void UpdateFromDraft(DraftOrder draft)
-    {
-        if (Status != OrderStatus.Pendiente)
-            throw new DomainException("Solo se pueden modificar pedidos en estado Pendiente.");
-
-        if (!draft.IsComplete)
-            throw new DomainException("El borrador no está completo.");
-
-        ClientName = draft.ClientName!;
-        Phone = draft.Phone!;
-        DeliveryAddress = draft.DeliveryAddress!;
-        DesiredDeliveryAtUtc = draft.DesiredDeliveryAtUtc!.Value;
-
-        _items.Clear();
-        foreach (var item in draft.Items)
-        {
-            var orderItem = new OrderItem(item.ProductId, item.ProductName, item.Quantity, item.UnitPrice);
-            _items.Add(orderItem);
-        }
-
-        RecalculateTotal();
-        MarkAsUpdated();
-    }
 
     public void UpdateDesiredDeliveryTime(DateTime newTimeUtc)
     {

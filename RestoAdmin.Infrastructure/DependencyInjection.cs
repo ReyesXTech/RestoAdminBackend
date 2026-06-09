@@ -46,10 +46,8 @@ public static class DependencyInjection
         services.AddScoped<IDateTimeProvider, DateTimeProvider>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
-        services.AddScoped<IDraftOrderRepository, DraftOrderRepository>();
         services.AddScoped<IDateTimeProvider, DateTimeProvider>();
         services.AddScoped<ITokenBlacklistRepository, TokenBlacklistRepository>();
-        services.AddHostedService<DraftOrderCleanupService>();
         services.AddHostedService<TokenBlacklistCleanupService>();
         services.AddHostedService<IdempotencyKeyCleanupService>();
 

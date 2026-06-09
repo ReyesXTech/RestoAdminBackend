@@ -101,11 +101,12 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
 
         // 1. Verificar cliente
         var customer = await _customerRepository.GetByPhoneAsync(request.Phone, cancellationToken);
-    if (customer is null)
-    {
-        customer = new RestoAdmin.Domain.Entities.Customer(request.ClientName, phone, address);
-        await _customerRepository.CreateAsync(customer, cancellationToken);
-    }
+
+        if (customer is null)
+        {
+            customer = new RestoAdmin.Domain.Entities.Customer(request.ClientName, phone, address);
+            await _customerRepository.CreateAsync(customer, cancellationToken);
+        }
 
 
         // 3. Crear orden

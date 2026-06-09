@@ -88,6 +88,13 @@ appsettings.*.Secrets.json
 *.zip
 *.7z
 
+# Docker
+*.tar
+
+.zencoder/
+.zenflow/
+postman/
+
 # EF Core Migrations (opcional: ignorar archivos de diseñador autogenerados)
 # Por defecto NO se ignoran para que las migraciones se versionen.
 # Descomenta la siguiente línea si prefieres regenerarlos siempre.

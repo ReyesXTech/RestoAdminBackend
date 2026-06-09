@@ -19,10 +19,19 @@ public record UpdateOrderCommand(
     List<UpdateOrderItemDto> Items
 ) : IRequest;
 
+public record UpdateOrderBody(
+    string ClientName,
+    string Phone,
+    AddressDto DeliveryAddress,
+    DateTime DesiredDeliveryTimeAtLocal,
+    List<UpdateOrderItemDto> Items
+);
+
 public record UpdateOrderItemDto(
     Guid ProductId,
     int Quantity
 );
+
 
 public class UpdateOrderCommandValidator : AbstractValidator<UpdateOrderCommand>
 {

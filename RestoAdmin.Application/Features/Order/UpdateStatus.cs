@@ -13,6 +13,7 @@ public enum OrderStatusAction
     MarkAsReady
 }
 
+
 public class UpdateOrderStatusCommandValidator : AbstractValidator<UpdateOrderStatusCommand>
 {
     public UpdateOrderStatusCommandValidator()

@@ -1,5 +1,6 @@
 ﻿using PhoneNumbers; // libphonenumber-csharp
 using RestoAdmin.Domain.Exceptions;
+using System.Text.RegularExpressions;
 
 namespace RestoAdmin.Domain.ValueObjects;
 
@@ -25,8 +26,19 @@ public class PhoneNumber : IEquatable<PhoneNumber>
         {
             // 'CU' como región por defecto si no viene código de país
             var parsed = phoneUtil.Parse(input, "CU");
-            if (!phoneUtil.IsValidNumber(parsed))
-                throw new DomainValidationException(nameof(input), "El número de teléfono no es válido.");
+
+            // Verificación personalizada para Cuba debido a prefijos faltantes en la metadata
+            if (parsed.CountryCode == 53) // Cuba
+            {
+                if (!IsValidCubanMobile(parsed))
+                    throw new DomainValidationException(nameof(input), "El número de teléfono no es válido. Solo se aceptan móviles cubanos (prefijo 5 o 6, 8 dígitos).");
+            }
+            else
+            {
+                // Para otros países confiamos en la validación estándar
+                if (!phoneUtil.IsValidNumber(parsed))
+                    throw new DomainValidationException(nameof(input), "El número de teléfono no es válido.");
+            }
 
             string e164 = phoneUtil.Format(parsed, PhoneNumberFormat.E164);
             return new PhoneNumber(e164);
@@ -37,12 +49,23 @@ public class PhoneNumber : IEquatable<PhoneNumber>
         }
     }
 
+    /// <summary>
+    /// Valida que el número cubano sea un móvil con 8 dígitos que empiece por 5 o 6.
+    /// </summary>
+    private static bool IsValidCubanMobile(PhoneNumbers.PhoneNumber parsed)
+    {
+        // Número significativo nacional (sin código de país ni extensión)
+        string national = parsed.NationalNumber.ToString();
+
+        // Debe tener exactamente 8 dígitos y empezar con 5 o 6
+        return Regex.IsMatch(national, @"^[56]\d{7}$");
+    }
+
     public bool Equals(PhoneNumber? other) => other is not null && Value == other.Value;
     public override bool Equals(object? obj) => Equals(obj as PhoneNumber);
     public override int GetHashCode() => Value.GetHashCode(StringComparison.Ordinal);
     public override string ToString() => Value;
 
-    // Opcional: propiedades de conveniencia para obtener partes sin parsear de nuevo
     public string CountryCode
     {
         get
@@ -60,6 +83,7 @@ public class PhoneNumber : IEquatable<PhoneNumber>
             return parsed.NationalNumber.ToString();
         }
     }
+
     public string ToDisplayString()
     {
         var phoneUtil = PhoneNumberUtil.GetInstance();
@@ -78,7 +102,7 @@ public class PhoneNumber : IEquatable<PhoneNumber>
         }
         catch
         {
-            return e164; // si falla, mostramos el valor original
+            return e164;
         }
     }
 }

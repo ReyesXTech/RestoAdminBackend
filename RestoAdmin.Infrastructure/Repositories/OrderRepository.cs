@@ -49,9 +49,15 @@ public class OrderRepository : IOrderRepository
 
         if (onlyTodayPendingReady == true)
         {
-            var today = DateTime.UtcNow.Date;
+            // Obtener la fecha actual en hora local de Cuba
+            var todayLocal = _dateTimeProvider.LocalNow.Date;
+
+            // Convertir el inicio y fin del día local a UTC
+            var startUtc = _dateTimeProvider.ConvertLocalToUtc(todayLocal);
+            var endUtc = startUtc.AddDays(1);
+
             query = query.Where(o => (o.Status == OrderStatus.Pendiente || o.Status == OrderStatus.Listo) &&
-                                     o.CreationAtUtc >= today && o.CreationAtUtc < today.AddDays(1));
+                                     o.CreationAtUtc >= startUtc && o.CreationAtUtc < endUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
@@ -128,5 +134,16 @@ public class OrderRepository : IOrderRepository
     {
         _context.Orders.Update(order);
         await _context.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<Order>> GetOrdersForDateRangeAndStatus(
+    DateTime startUtc, DateTime endUtc, OrderStatus status, CancellationToken ct)
+    {
+        return await _context.Orders
+            .Include(o => o.Items) // necesario si Cancel() no usa items, pero por si acaso
+            .Where(o => o.CreationAtUtc >= startUtc
+                       && o.CreationAtUtc < endUtc
+                       && o.Status == status)
+            .ToListAsync(ct);
     }
 }

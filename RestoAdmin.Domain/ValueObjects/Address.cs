@@ -5,7 +5,7 @@ namespace RestoAdmin.Domain.ValueObjects;
 public class Address : IEquatable<Address>
 {
     public string City { get; }
-    public string Municipality { get; }
+    public string Municipality { get; } 
     public string Street { get; }               // todo en un campo libre
     public string? AdditionalInfo { get; }
 

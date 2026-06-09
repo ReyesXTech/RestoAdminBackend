@@ -40,12 +40,6 @@ public class PhoneNumberTests
         Assert.Throws<DomainValidationException>(() => PhoneNumber.Create("not-a-phone"));
     }
 
-    [Fact]
-    public void Create_FixedLine_DoesNotThrow()
-    {
-        var ex = Record.Exception(() => PhoneNumber.Create("+5371234567"));
-        Assert.Null(ex);
-    }
 
     [Fact]
     public void Create_NonCubanNumber_DoesNotThrow()

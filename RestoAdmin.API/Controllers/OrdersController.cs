@@ -44,11 +44,16 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> UpdateOrder(Guid id, UpdateOrderCommand command)
+    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpdateOrderBody body)
     {
-        if (id != command.OrderId)
-            return BadRequest("El ID de la ruta no coincide con el del cuerpo.");
-
+        var command = new UpdateOrderCommand(
+            id,
+            body.ClientName,
+            body.Phone,
+            body.DeliveryAddress,
+            body.DesiredDeliveryTimeAtLocal,
+            body.Items
+        );
         await Mediator.Send(command);
         return NoContent();
     }
@@ -70,11 +75,9 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/cancel")]
-    public async Task<IActionResult> Cancel(Guid id, CancelOrderCommand command)
+    public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelOrderBody body)
     {
-        if (id != command.OrderId)
-            return BadRequest("ID mismatch");
-
+        var command = new CancelOrderCommand(id, body.Reason);
         await Mediator.Send(command);
         return NoContent();
     }
@@ -85,5 +88,12 @@ public class OrdersController : ApiControllerBase
     {
         await Mediator.Send(new RevertOrderToPendingCommand(id));
         return NoContent();
+    }
+
+    [HttpPost("cancel-pending-from-today")]
+    public async Task<IActionResult> CancelPendingFromToday()
+    {
+        await Mediator.Send(new CancelPendingOrdersFromTodayCommand());
+        return Ok(new { message = "Pedidos pendientes de hoy cancelados." });
     }
 }

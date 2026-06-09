@@ -1,7 +1,8 @@
-using Xunit;
 using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
+using Xunit;
 
 namespace RestoAdmin.UnitTests;
 
@@ -10,9 +11,41 @@ public class ProductTests
     [Fact]
     public void CreateProduct_Valid_Succeeds()
     {
-        var p = new Product("P", "Desc", "Detail", Money.Create(10, Currency.CUP), ProductCategory.Otros);
+        var p = new Product("P", "Desc", "Detail", Money
+            .Create(10, Currency.CUP), ProductCategory.Otros);
         Assert.Equal("P", p.Name);
         Assert.True(p.IsActive);
+    }
+
+    [Fact]
+    public void CreateProduct_WithEmptyName_ThrowsException()
+    {
+        Assert.Throws<DomainValidationException>(() =>
+            new Product("", "Desc", "Detail", Money
+            .Create(10, Currency.CUP), ProductCategory.Otros));
+    }
+
+    [Fact]
+    public void CreateProduct_WithNullDescription_ThrowsException()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            new Product("P", null!, "Detail", Money
+            .Create(10, Currency.CUP), ProductCategory.Otros));
+    }
+
+    [Fact]
+    public void CreateProduct_WithNullPrice_ThrowsException()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            new Product("P", "Desc", "Detail", null!, ProductCategory.Otros));
+    }
+
+    [Fact]
+    public void CreateProduct_WithNullDetailDescription_ThrowsException()
+    {
+        Assert.Throws<ArgumentNullException>(() =>
+            new Product("P", "Desc", null!, Money
+            .Create(10, Currency.CUP), ProductCategory.Otros));
     }
 
     [Fact]

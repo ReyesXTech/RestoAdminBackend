@@ -14,6 +14,11 @@ public record UpdateCustomerCommand(
     AddressDto Address
 ) : IRequest;
 
+public record UpdateCustomerBody(
+    string FullName,
+    AddressDto Address
+);
+
 public class UpdateCustomerCommandValidator : AbstractValidator<UpdateCustomerCommand>
 {
     public UpdateCustomerCommandValidator()
@@ -43,15 +48,12 @@ public class UpdateCustomerCommandHandler : IRequestHandler<UpdateCustomerComman
         if (customer is null)
             throw new NotFoundException(nameof(Customer), request.Phone);
 
-        // Si el teléfono cambió? (en este diseño no puede cambiar, porque el teléfono es el identificador)
-        // Simplemente actualizamos los datos manteniendo el mismo teléfono.
 
         string city = string.IsNullOrWhiteSpace(request.Address.City) ? "La Habana" : request.Address.City;
-        var phone = PhoneNumber.Create(request.Phone);
+        var name = request.FullName;
         var address = Address.Create(city, request.Address.Municipality, request.Address.Street, request.Address.AdditionalInfo);
 
-        customer.UpdateName(request.FullName);
-        customer.UpdateContact(phone, address);
+        customer.UpdateContact(name, address);
 
         await _customerRepository.UpdateAsync(customer, ct);
     }

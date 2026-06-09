@@ -13,6 +13,7 @@ public class ProductsController : ApiControllerBase
 {
     [HttpPost]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
     public async Task<ActionResult<Guid>> Create(CreateProductCommand command)
     {
         var productId = await Mediator.Send(command);

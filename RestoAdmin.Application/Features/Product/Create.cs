@@ -29,8 +29,11 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
             .WithMessage("La moneda debe ser CUP, USD o EUR.");
         RuleFor(x => x.Category).IsInEnum()
             .WithMessage($"La categoría no es válida. Valores permitidos: {string.Join(", ", Enum.GetNames<ProductCategory>())}.");
-        RuleFor(x => x.ImageUrl).MaximumLength(500)
-            .Must(url => string.IsNullOrWhiteSpace(url) || Uri.IsWellFormedUriString(url, UriKind.Absolute))
+        RuleFor(x => x.ImageUrl)
+            .MaximumLength(500)
+            .Must(url => string.IsNullOrWhiteSpace(url) ||
+                         Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var uri) &&
+                         (uri.IsAbsoluteUri || url.StartsWith("/")))
             .WithMessage("La URL de la imagen no es válida.");
     }
 }

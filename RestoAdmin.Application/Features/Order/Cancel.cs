@@ -7,6 +7,7 @@ using RestoAdmin.Domain.Exceptions;
 namespace RestoAdmin.Application.Features.Order;
 
 public record CancelOrderCommand(Guid OrderId, string? Reason) : IRequest;
+public record CancelOrderBody(string? Reason);
 
 public class CancelOrderCommandValidator : AbstractValidator<CancelOrderCommand>
 {

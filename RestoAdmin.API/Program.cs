@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi.Models;
 using RestoAdmin.API.Extensions;
 using RestoAdmin.API.Middleware;
 using RestoAdmin.Application;
+using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Infrastructure;
+using RestoAdmin.Infrastructure.Storage;
 using Serilog;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using System.Text.Json.Serialization;
@@ -24,7 +27,6 @@ builder.Services.AddCors(options =>
         });
 });
 
-
 // Serilog
 builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
@@ -41,7 +43,6 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddApiServices(builder.Configuration);
 
-
 builder.Services.AddMemoryCache();
 
 builder.Services.AddControllers()
@@ -50,6 +51,10 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.Configure<StorageSettings>(
+    builder.Configuration.GetSection("StorageSettings"));
+
+builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
 
 // Configurar Swagger para que acepte API Key
 builder.Services.Configure<SwaggerGenOptions>(options =>
@@ -81,12 +86,23 @@ builder.Services.Configure<SwaggerGenOptions>(options =>
 
 var app = builder.Build();
 
+// 3. Configurar el middleware para servir archivos estáticos desde la carpeta externa
+var storageSettings = app.Services.GetRequiredService<IOptions<StorageSettings>>().Value;
+if (!Directory.Exists(storageSettings.BasePath))
+    Directory.CreateDirectory(storageSettings.BasePath);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(storageSettings.BasePath),
+    RequestPath = storageSettings.RequestPath
+});
+
 // Middleware pipeline
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
+  //  app.UseDeveloperExceptionPage();
     app.UseSwagger();
     app.UseSwaggerUI();
 }
@@ -95,6 +111,7 @@ if (app.Environment.IsDevelopment())
 //app.UseHttpsRedirection();
 
 //app.UseRouting();
+
 app.UseCors("AllowAngularApp");
 
 app.UseAuthentication();
