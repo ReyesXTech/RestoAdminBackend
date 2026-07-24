@@ -20,30 +20,29 @@ text
 
 ## Requirements
 - .NET 10.0 SDK
-- PostgreSQL (database)
+- PostgreSQL
 
 ## Quick Start
 ```bash
 dotnet run --project RestoAdmin.API
-POST /api/auth/seed (development only) creates admin user: admin / Admin123!
+```
+Development seed: POST /api/auth/seed creates admin user admin / Admin123!
 
 Authentication
-1. Dashboard (JWT)
-Obtain token: POST /api/auth/login with credentials.
+Dashboard (JWT)
+Login: POST /api/auth/login → returns token
 
-Include token in requests: Authorization: Bearer <your_token>
+Include in requests: Authorization: Bearer <token>
 
-2. AI Agent (API Key)
-Configure the key in appsettings.json or via environment variable:
+AI Agent (API Key)
+Configure in appsettings.json or environment variable: ApiKey
 
-json
-"ApiKey": "your-secret-key-here"
-Include in requests: X-Api-Key: <your-secret-key-here>
+Include in requests: X-Api-Key: <your-key>
 
 Main Endpoints
 /api/auth – Login / Logout
 
-/api/orders – Order CRUD and status updates
+/api/orders – Order CRUD & status updates
 
 /api/products – Product management
 
