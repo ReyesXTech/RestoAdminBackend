@@ -28,18 +28,18 @@ dotnet run --project RestoAdmin.API
 ```
 Development seed: POST /api/auth/seed creates admin user admin / Admin123!
 
-Authentication
-Dashboard (JWT)
+## Authentication
+### Dashboard (JWT)
 Login: POST /api/auth/login → returns token
 
 Include in requests: Authorization: Bearer <token>
 
-AI Agent (API Key)
+### AI Agent (API Key)
 Configure in appsettings.json or environment variable: ApiKey
 
 Include in requests: X-Api-Key: <your-key>
 
-Main Endpoints
+## Main Endpoints
 /api/auth – Login / Logout
 
 /api/orders – Order CRUD & status updates
@@ -54,8 +54,11 @@ Main Endpoints
 
 /api/images/upload – Image upload (max 5MB)
 
-Environment Variables (required)
-Variable	Description
-ConnectionStrings__DefaultConnection	PostgreSQL connection string
-Jwt__SecretKey	JWT signing key (min 32 chars)
-ApiKey	API Key for AI agent access
+## Configuration
+### Required environment variables:
+
+ConnectionStrings__DefaultConnection – PostgreSQL connection string
+
+Jwt__SecretKey – JWT signing key (min 32 chars)
+
+ApiKey – API Key for AI agent
