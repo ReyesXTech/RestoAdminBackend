@@ -49,40 +49,5 @@ public class AuthController : ApiControllerBase
         return NoContent();
     }
 
-    #if DEBUG
-    [HttpPost("seed")]
-    [AllowAnonymous]
-    public async Task<IActionResult> SeedAsync()
-    {
-
-        var command = new CreateUserCommand(
-            FullName: "admin",
-            Phone: "+5359497049",
-            Role: UserRole.Admin,
-            Password: "Admin123!"
-            );
-
-        try
-        {
-            var userId = await Mediator.Send(command);
-            return Ok(new
-            {
-                message = "Usuario admin creado correctamente",
-                userId,
-                login = "admin",
-                password = "Admin123!"
-            });
-        }
-        catch (Exception ex) {
-
-            return Ok(new
-            {
-                message = ex.Message,
-                hint = "Puedes hacer login con : admin / Admin123! (si ya existían)"
-            });
-        }
-    }
-    #endif
-
 }
 

@@ -20,7 +20,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngularApp",
         policy =>
         {
-            policy.WithOrigins("http://localhost:4200") // URL de tu frontend
+            policy.WithOrigins("https://ReyesXTech.github.io", "http://localhost:4200") // URL de tu frontend
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();
@@ -85,6 +85,8 @@ builder.Services.Configure<SwaggerGenOptions>(options =>
 });
 
 var app = builder.Build();
+
+await app.InitializeDatabaseAsync();
 
 // 3. Configurar el middleware para servir archivos estáticos desde la carpeta externa
 var storageSettings = app.Services.GetRequiredService<IOptions<StorageSettings>>().Value;
