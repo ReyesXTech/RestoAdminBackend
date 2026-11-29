@@ -1,6 +1,7 @@
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
 
 namespace RestoAdmin.Application.Features.Customer;
 
@@ -10,16 +11,8 @@ public record CustomerResponse(
     Guid Id,
     string FullName,
     string Phone,
-    string City,
-    string Municipality,
-    string MainStreet,
-    string Street1,
-    string? Street2,
-    string HouseNumber,
-    string? ApartmentNumber,
-    string? AdditionalInfo,
-    DateTime CreatedAtUtc,
-    DateTime? UpdatedAtUtc
+    AddressDto Address,
+    string FormattedAddress
 );
 
 public class GetCustomerByIdQueryHandler : IRequestHandler<GetCustomerByIdQuery, CustomerResponse>
@@ -37,20 +30,20 @@ public class GetCustomerByIdQueryHandler : IRequestHandler<GetCustomerByIdQuery,
         if (customer is null)
             throw new NotFoundException(nameof(Domain.Entities.Customer), request.Id);
 
+        string city = string.IsNullOrWhiteSpace(customer.DefaultAddress.City) ? "La Habana" : customer.DefaultAddress.City;
+        var addressDto = new AddressDto(
+            city,       // con "La Habana" si es vacía
+            customer.DefaultAddress.Municipality,
+            customer.DefaultAddress.Street,
+            customer.DefaultAddress.AdditionalInfo
+        );
+
         return new CustomerResponse(
             customer.Id,
             customer.FullName,
-            customer.Phone.Value,
-            customer.DefaultAddress.City,
-            customer.DefaultAddress.Municipality,
-            customer.DefaultAddress.MainStreet,
-            customer.DefaultAddress.Street1,
-            customer.DefaultAddress.Street2,
-            customer.DefaultAddress.HouseNumber,
-            customer.DefaultAddress.ApartmentNumber,
-            customer.DefaultAddress.AdditionalInfo,
-            customer.CreatedAtUtc,
-            customer.UpdatedAtUtc
+            customer.Phone?.ToDisplayString(),
+            addressDto,
+            addressDto.ToString()
         );
     }
 }

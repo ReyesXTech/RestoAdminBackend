@@ -1,7 +1,10 @@
-using MediatR;
 using FluentValidation;
+using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
+using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Application.Features.Customer;
 
@@ -26,24 +29,37 @@ public class GetCustomerByPhoneQueryHandler : IRequestHandler<GetCustomerByPhone
 
     public async Task<CustomerResponse?> Handle(GetCustomerByPhoneQuery request, CancellationToken cancellationToken)
     {
+        // 1. Validar formato del teléfono
+        PhoneNumber phoneNumber;
+        try
+        {
+            phoneNumber = PhoneNumber.Create(request.Phone);
+        }
+        catch (DomainValidationException ex)
+        {
+            throw new ValidationException(ex.Message);
+        }
+
         var customer = await _customerRepository.GetByPhoneAsync(request.Phone, cancellationToken);
+
         if (customer is null)
-            return null;
+            throw new NotFoundException(nameof(Customer), phoneNumber.Value);
+
+        string city = string.IsNullOrWhiteSpace(customer.DefaultAddress.City) ? "La Habana" : customer.DefaultAddress.City;
+
+        var addressDto = new AddressDto(
+            city,       // con "La Habana" si es vacía
+            customer.DefaultAddress.Municipality,
+            customer.DefaultAddress.Street,
+            customer.DefaultAddress.AdditionalInfo
+        );
 
         return new CustomerResponse(
             customer.Id,
             customer.FullName,
-            customer.Phone.Value,
-            customer.DefaultAddress.City,
-            customer.DefaultAddress.Municipality,
-            customer.DefaultAddress.MainStreet,
-            customer.DefaultAddress.Street1,
-            customer.DefaultAddress.Street2,
-            customer.DefaultAddress.HouseNumber,
-            customer.DefaultAddress.ApartmentNumber,
-            customer.DefaultAddress.AdditionalInfo,
-            customer.CreatedAtUtc,
-            customer.UpdatedAtUtc
+            customer.Phone?.ToDisplayString(),
+            addressDto,
+            addressDto.ToString()
         );
     }
 }

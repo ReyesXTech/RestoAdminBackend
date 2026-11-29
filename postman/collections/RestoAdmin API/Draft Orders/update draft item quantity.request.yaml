@@ -1,0 +1,15 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/draft-orders/{{draft_order_id}}/items/{{product_id}}'
+order: 6000
+headers:
+  - key: X-Api-Key
+    value: '{{api_key}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "quantity": 3
+    }

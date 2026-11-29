@@ -1,10 +1,31 @@
-using RestoAdmin.Application;
-using RestoAdmin.Infrastructure;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
+using Microsoft.OpenApi.Models;
 using RestoAdmin.API.Extensions;
 using RestoAdmin.API.Middleware;
+using RestoAdmin.Application;
+using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Infrastructure;
+using RestoAdmin.Infrastructure.Storage;
 using Serilog;
+using Swashbuckle.AspNetCore.SwaggerGen;
+using System.Text.Json.Serialization;
+
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAngularApp",
+        policy =>
+        {
+            policy.WithOrigins("https://ReyesXTech.github.io", "http://localhost:4200") // URL de tu frontend
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        });
+});
 
 // Serilog
 builder.Host.UseSerilog((context, services, configuration) => configuration
@@ -22,18 +43,78 @@ builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddApiServices(builder.Configuration);
 
+builder.Services.AddMemoryCache();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
+builder.Services.Configure<StorageSettings>(
+    builder.Configuration.GetSection("StorageSettings"));
+
+builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+
+// Configurar Swagger para que acepte API Key
+builder.Services.Configure<SwaggerGenOptions>(options =>
+{
+    options.AddSecurityDefinition("ApiKey", new OpenApiSecurityScheme
+    {
+        Description = "API Key needed to access the endpoints. X-Api-Key: {your key}",
+        In = ParameterLocation.Header,
+        Name = "X-Api-Key",
+        Type = SecuritySchemeType.ApiKey,
+        Scheme = "ApiKeyScheme"
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "ApiKey"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
+
 var app = builder.Build();
+
+await app.InitializeDatabaseAsync();
+
+// 3. Configurar el middleware para servir archivos estáticos desde la carpeta externa
+var storageSettings = app.Services.GetRequiredService<IOptions<StorageSettings>>().Value;
+if (!Directory.Exists(storageSettings.BasePath))
+    Directory.CreateDirectory(storageSettings.BasePath);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(storageSettings.BasePath),
+    RequestPath = storageSettings.RequestPath
+});
 
 // Middleware pipeline
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
+  //  app.UseDeveloperExceptionPage();
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+
+//app.UseHttpsRedirection();
+
+//app.UseRouting();
+
+app.UseCors("AllowAngularApp");
 
 app.UseAuthentication();
 app.UseAuthorization();

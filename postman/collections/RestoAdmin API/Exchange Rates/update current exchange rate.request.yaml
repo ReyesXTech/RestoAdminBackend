@@ -1,0 +1,15 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/exchange-rates/current'
+order: 2000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "usdToCupRate": 320
+    }

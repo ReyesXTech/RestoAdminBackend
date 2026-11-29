@@ -31,7 +31,7 @@ public class ExceptionHandlingMiddleware
 
     private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        _logger.LogError(exception, "An unhandled exception occurred.");
+        _logger.LogError(exception, "Ocurrió una excepción no controlada.");
 
         var response = context.Response;
         response.ContentType = "application/json";
@@ -66,6 +66,21 @@ public class ExceptionHandlingMiddleware
                 errors
             };
         }
+        else if (exception is DomainValidationException domainValEx)
+        {
+            // Construir respuesta estructurada con el nombre de la propiedad
+            var errors = new Dictionary<string, string[]>
+        {
+            { domainValEx.PropertyName, new[] { domainValEx.Message } }
+        };
+
+            errorResponse = new
+            {
+                status = (int)statusCode,
+                title = "Domain Validation Failed",
+                errors
+            };
+        }
         else
         {
             errorResponse = new
@@ -79,4 +94,5 @@ public class ExceptionHandlingMiddleware
         var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         await response.WriteAsync(JsonSerializer.Serialize(errorResponse, jsonOptions));
     }
+
 }

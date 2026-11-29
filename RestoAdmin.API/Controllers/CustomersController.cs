@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Features.Customer;
+using System.Numerics;
 
 namespace RestoAdmin.API.Controllers;
 
@@ -15,6 +18,7 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<CustomerResponse>> GetById(Guid id)
     {
         var customer = await Mediator.Send(new GetCustomerByIdQuery(id));
@@ -22,18 +26,29 @@ public class CustomersController : ApiControllerBase
     }
 
     [HttpGet("by-phone/{phone}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<CustomerResponse?>> GetByPhone(string phone)
     {
         var customer = await Mediator.Send(new GetCustomerByPhoneQuery(phone));
         return Ok(customer);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, UpdateCustomerCommand command)
+    [HttpGet]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<IReadOnlyList<CustomerDto>>> GetAll()
     {
-        if (id != command.Id)
-            return BadRequest("ID mismatch");
+        var customers = await Mediator.Send(new GetAllCustomersQuery());
+        return Ok(customers);
+    }
 
+    [HttpPut("by-phone/{phone}")]
+    public async Task<IActionResult> Update(string phone, [FromBody] UpdateCustomerBody body)
+    {
+        var command = new UpdateCustomerCommand(
+            body.FullName,
+            phone,           // ← el teléfono viene solo de la ruta
+            body.Address
+        );
         await Mediator.Send(command);
         return NoContent();
     }

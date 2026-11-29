@@ -25,11 +25,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         {
             address.Property(a => a.City).HasColumnName("Delivery_City").IsRequired().HasMaxLength(100);
             address.Property(a => a.Municipality).HasColumnName("Delivery_Municipality").IsRequired().HasMaxLength(100);
-            address.Property(a => a.MainStreet).HasColumnName("Delivery_MainStreet").IsRequired().HasMaxLength(200);
-            address.Property(a => a.Street1).HasColumnName("Delivery_Street1").IsRequired().HasMaxLength(200);
-            address.Property(a => a.Street2).HasColumnName("Delivery_Street2").HasMaxLength(200);
-            address.Property(a => a.HouseNumber).HasColumnName("Delivery_HouseNumber").IsRequired().HasMaxLength(50);
-            address.Property(a => a.ApartmentNumber).HasColumnName("Delivery_ApartmentNumber").HasMaxLength(50);
+            address.Property(a => a.Street).HasColumnName("Delivery_Street").IsRequired().HasMaxLength(400);
             address.Property(a => a.AdditionalInfo).HasColumnName("Delivery_AdditionalInfo").HasMaxLength(500);
         });
 
@@ -52,18 +48,20 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             total.Property(t => t.Currency)
                 .HasColumnName("Total_Currency")
                 .IsRequired()
+                .HasConversion<string>()        // ← Convierte enum a string
                 .HasMaxLength(3)
-                .HasDefaultValue("CUP");
+                .HasDefaultValue(Currency.CUP);  // Opcional: usar el enum en lugar de string
         });
 
-        builder.Property(o => o.OrderTimeUtc)
+        builder.Property(o => o.CreationAtUtc)
             .IsRequired();
 
-        builder.Property(o => o.DesiredDeliveryTimeUtc)
+        builder.Property(o => o.DesiredDeliveryAtUtc)
             .IsRequired();
 
-        builder.Property(o => o.ReadyTimeUtc);
-        builder.Property(o => o.CanceledTimeUtc);
+        builder.Property(o => o.ReadyAtUtc);
+        builder.Property(o => o.CanceledAtUtc);
+        builder.Property(o => o.CancelReason).HasMaxLength(500);
 
         builder.Property(o => o.Status)
             .HasConversion<string>()
@@ -77,7 +75,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         // Índices para consultas frecuentes del dashboard
         builder.HasIndex(o => o.Status);
-        builder.HasIndex(o => o.OrderTimeUtc);
+        builder.HasIndex(o => o.CreationAtUtc);
         builder.HasIndex(o => o.CustomerId);
     }
 }

@@ -2,18 +2,22 @@ using Microsoft.EntityFrameworkCore;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Infrastructure.Persistence;
+
 
 namespace RestoAdmin.Infrastructure.Repositories;
 
 public class OrderRepository : IOrderRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public OrderRepository(ApplicationDbContext context)
+    public OrderRepository(ApplicationDbContext context, IDateTimeProvider dateTimeProvider)
     {
         _context = context;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Order?> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -25,36 +29,62 @@ public class OrderRepository : IOrderRepository
     }
 
     public async Task<PagedResult<OrderListItemDto>> GetOrdersAsync(
-        int page,
-        int pageSize,
-        DateTime? fromDate,
-        DateTime? toDate,
-        string? searchTerm,
-        OrderStatus? status,
-        bool? onlyTodayPendingReady = null,
-        CancellationToken ct = default)
+    int page,
+    int pageSize,
+    DateTime? fromDate,
+    DateTime? toDate,
+    string? searchTerm,
+    OrderStatus? status,
+    bool? onlyTodayPendingReady = null,
+    CancellationToken ct = default)
     {
         var query = _context.Orders.AsNoTracking().AsQueryable();
 
         if (fromDate.HasValue)
-            query = query.Where(o => o.OrderTimeUtc >= fromDate.Value);
+            query = query.Where(o => o.CreationAtUtc >= fromDate.Value);
         if (toDate.HasValue)
-            query = query.Where(o => o.OrderTimeUtc < toDate.Value.AddDays(1));
-        if (!string.IsNullOrWhiteSpace(searchTerm))
-            query = query.Where(o => o.ClientName.Contains(searchTerm) || o.Id.ToString().Contains(searchTerm));
+            query = query.Where(o => o.CreationAtUtc < toDate.Value.AddDays(1));
         if (status.HasValue)
             query = query.Where(o => o.Status == status.Value);
 
         if (onlyTodayPendingReady == true)
         {
-            var today = DateTime.UtcNow.Date;
-            query = query.Where(o => (o.Status == OrderStatus.Pending || o.Status == OrderStatus.Ready) &&
-                                     o.OrderTimeUtc >= today && o.OrderTimeUtc < today.AddDays(1));
+            // Obtener la fecha actual en hora local de Cuba
+            var todayLocal = _dateTimeProvider.LocalNow.Date;
+
+            // Convertir el inicio y fin del día local a UTC
+            var startUtc = _dateTimeProvider.ConvertLocalToUtc(todayLocal);
+            var endUtc = startUtc.AddDays(1);
+
+            query = query.Where(o => (o.Status == OrderStatus.Pendiente || o.Status == OrderStatus.Listo) &&
+                                     o.CreationAtUtc >= startUtc && o.CreationAtUtc < endUtc);
+        }
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            query = query.Where(o =>
+                EF.Functions.ILike(o.ClientName, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.City, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.Municipality, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.Street, $"%{searchTerm}%") ||
+                EF.Functions.ILike(o.DeliveryAddress.AdditionalInfo, $"%{searchTerm}%"));
         }
 
         var totalCount = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(o => o.OrderTimeUtc)
+
+        // ✅ Ordenación condicional
+        IOrderedQueryable<Order> orderedQuery;
+        if (onlyTodayPendingReady == true)
+        {
+            orderedQuery = query.OrderBy(o => o.DesiredDeliveryAtUtc);
+        }
+        else
+        {
+            orderedQuery = query.OrderByDescending(o => o.CreationAtUtc);
+        }
+
+        var items = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(o => new OrderListItemDto
@@ -62,15 +92,33 @@ public class OrderRepository : IOrderRepository
                 Id = o.Id,
                 ClientName = o.ClientName,
                 Phone = o.Phone.Value,
-                //Concatenando la dirección en un formato legible, teniendo en cuenta que hay campos que son opcionales
-                FormattedAddress = o.DeliveryAddress.MainStreet + " #" + o.DeliveryAddress.HouseNumber + (o.DeliveryAddress.ApartmentNumber != null ? ", Apto #" + o.DeliveryAddress.ApartmentNumber : "") + ", " + o.DeliveryAddress.Street1 + " / " 
-                + (o.DeliveryAddress.Street2 ?? "") + ", " + o.DeliveryAddress.Municipality + o.DeliveryAddress.City + (o.DeliveryAddress.AdditionalInfo != null ? ", " + o.DeliveryAddress.AdditionalInfo : ""),
+                DeliveryAddress = o.DeliveryAddress.ToString(),
+                Items = o.Items.Select(i => new OrderItemDto(
+                    i.ProductId,
+                    i.ProductName,
+                    i.Quantity,
+                    i.UnitPrice.Amount,
+                    i.UnitPrice.Currency,
+                    i.CalculateSubtotal().Amount,
+                    i.CalculateSubtotal().Currency
+                )).ToList(),
                 TotalAmount = o.Total.Amount,
+                TotalCurrency = o.Total.Currency,
                 Status = o.Status,
-                OrderTimeUtc = o.OrderTimeUtc,
-                DesiredDeliveryTimeUtc = o.DesiredDeliveryTimeUtc
+                // Convertir de UTC a local
+                CreationAtLocalTime = _dateTimeProvider.ConvertToLocal(o.CreationAtUtc),
+                DesiredDeliveryTimeAtLocal = _dateTimeProvider.ConvertToLocal(o.DesiredDeliveryAtUtc),
+                ReadyTimeAtLocal = o.ReadyAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(o.ReadyAtUtc.Value) : null,
+                CanceledTimeAtLocal = o.CanceledAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(o.CanceledAtUtc.Value) : null
             })
             .ToListAsync(ct);
+
+        // Formateamos el teléfono para visualización
+        foreach (var item in items)
+        {
+            item.Phone = PhoneNumber.FormatForDisplay(item.Phone);
+        }
+
 
         return new PagedResult<OrderListItemDto>(items, totalCount, page, pageSize);
     }
@@ -86,5 +134,16 @@ public class OrderRepository : IOrderRepository
     {
         _context.Orders.Update(order);
         await _context.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<Order>> GetOrdersForDateRangeAndStatus(
+    DateTime startUtc, DateTime endUtc, OrderStatus status, CancellationToken ct)
+    {
+        return await _context.Orders
+            .Include(o => o.Items) // necesario si Cancel() no usa items, pero por si acaso
+            .Where(o => o.CreationAtUtc >= startUtc
+                       && o.CreationAtUtc < endUtc
+                       && o.Status == status)
+            .ToListAsync(ct);
     }
 }

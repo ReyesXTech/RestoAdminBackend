@@ -1,6 +1,7 @@
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Enums;
 
 namespace RestoAdmin.Application.Features.Order;
@@ -12,34 +13,28 @@ public record OrderDetailResponse(
     Guid CustomerId,
     string ClientName,
     string Phone,
-    string DeliveryAddress,          // Formateada, sin campos separados
+    string FormattedDeliveryAddress,          //La direccion tambien formateada, una se va a usar para visualizar los detalles de la orden, y la otra para rellenar el formulario de edicion.
+    AddressDto DeliveryAddress,
     List<OrderItemDto> Items,
     decimal TotalAmount,
-    string TotalCurrency,
+    Currency TotalCurrency,
     OrderStatus Status,
-    DateTime OrderTimeUtc,
-    DateTime DesiredDeliveryTimeUtc,
-    DateTime? ReadyTimeUtc,
-    DateTime? CanceledTimeUtc
+    DateTime CreationAtLocalTime,
+    DateTime DesiredDeliveryTimeAtLocal,
+    DateTime? ReadyTimeAtLocal,
+    DateTime? CanceledTimeAtLocal
 );
 
-public record OrderItemDto(
-    Guid ProductId,
-    string ProductName,
-    int Quantity,
-    decimal UnitPriceAmount,
-    string UnitPriceCurrency,
-    decimal SubtotalAmount,
-    string SubtotalCurrency
-);
 
 public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, OrderDetailResponse>
 {
     private readonly IOrderRepository _orderRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public GetOrderByIdQueryHandler(IOrderRepository orderRepository)
+    public GetOrderByIdQueryHandler(IOrderRepository orderRepository, IDateTimeProvider dateTimeProvider)
     {
         _orderRepository = orderRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<OrderDetailResponse> Handle(GetOrderByIdQuery request, CancellationToken cancellationToken)
@@ -58,20 +53,28 @@ public class GetOrderByIdQueryHandler : IRequestHandler<GetOrderByIdQuery, Order
             i.CalculateSubtotal().Currency
         )).ToList();
 
+
+        string city = string.IsNullOrWhiteSpace(order.DeliveryAddress.City) ? "La Habana" : order.DeliveryAddress.City;
         return new OrderDetailResponse(
             order.Id,
             order.CustomerId,
             order.ClientName,
-            order.Phone.Value,
+            order.Phone?.ToDisplayString(),
             order.DeliveryAddress.ToString(),
+            new AddressDto(
+                city,
+                order.DeliveryAddress.Municipality,
+                order.DeliveryAddress.Street,
+                order.DeliveryAddress.AdditionalInfo
+            ),
             items,
             order.Total.Amount,
             order.Total.Currency,
             order.Status,
-            order.OrderTimeUtc,
-            order.DesiredDeliveryTimeUtc,
-            order.ReadyTimeUtc,
-            order.CanceledTimeUtc
+            _dateTimeProvider.ConvertToLocal(order.CreationAtUtc),
+            _dateTimeProvider.ConvertToLocal(order.DesiredDeliveryAtUtc),
+            order.ReadyAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(order.ReadyAtUtc.Value) : null,
+            order.CanceledAtUtc.HasValue ? _dateTimeProvider.ConvertToLocal(order.CanceledAtUtc.Value) : null
         );
     }
 }

@@ -2,7 +2,7 @@
 
 public enum OrderStatus
 {
-    Pending = 1,
-    Ready = 2,
-    Cancelled = 3
+    Pendiente = 1,
+    Listo = 2,
+    Cancelado = 3
 }

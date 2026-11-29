@@ -1,0 +1,21 @@
+$kind: http-request
+method: POST
+url: '{{base_url}}/api/products'
+order: 1000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Pizza Hawaiana",
+      "description": "Pizza con piña y jamón",
+      "detailedDescription": "Pizza familiar con salsa de tomate, queso mozzarella, jamón y piña.",
+      "priceAmount": 850,
+      "priceCurrency": "CUP",
+      "category": 0,
+      "imageUrl": "https://example.com/images/pizza-hawaiana.jpg"
+    }

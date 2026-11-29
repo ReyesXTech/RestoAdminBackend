@@ -1,0 +1,22 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/draft-orders/{{draft_order_id}}/address'
+order: 3000
+headers:
+  - key: X-Api-Key
+    value: '{{api_key}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "city": "La Habana",
+      "municipality": "10 de Octubre",
+      "mainStreet": "Vía Blanca",
+      "street1": "Santa Catalina",
+      "street2": "Primera",
+      "houseNumber": "55",
+      "apartmentNumber": "1",
+      "additionalInfo": "Casa de rejas blancas"
+    }

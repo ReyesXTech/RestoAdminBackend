@@ -1,58 +1,57 @@
-using MediatR;
 using FluentValidation;
+using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Common.Exceptions;
+using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Application.Features.Order;
 
 public record CreateOrderCommand(
-    Guid CustomerId,
     string ClientName,
     string Phone,
-    string City,
-    string Municipality,
-    string MainStreet,
-    string Street1,
-    string? Street2,
-    string HouseNumber,
-    string? ApartmentNumber,
-    string? AdditionalInfo,
-    DateTime DesiredDeliveryTimeUtc,
+    AddressDto DeliveryAddress,
+    DateTime DesiredDeliveryTimeAtLocal,
     List<CreateOrderItemDto> Items
 ) : IRequest<Guid>;
 
 public record CreateOrderItemDto(
     Guid ProductId,
-    string ProductName,
-    int Quantity,
-    decimal UnitPriceAmount,
-    string UnitPriceCurrency //Actualmente se va a fijar a CUP
+    int Quantity
 );
 
 public class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 {
-    public CreateOrderCommandValidator()
+    private readonly IDateTimeProvider _dateTimeProvider;
+
+    public CreateOrderCommandValidator(IDateTimeProvider dateTimeProvider)
     {
-        RuleFor(x => x.CustomerId).NotEmpty();
+        _dateTimeProvider = dateTimeProvider;
+
         RuleFor(x => x.ClientName).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Phone).NotEmpty().MaximumLength(20);
-        RuleFor(x => x.City).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Municipality).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.MainStreet).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Street1).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.HouseNumber).NotEmpty().MaximumLength(50);
-        RuleFor(x => x.DesiredDeliveryTimeUtc).NotNull().GreaterThan(DateTime.UtcNow);
+        RuleFor(x => x.DeliveryAddress.City).MaximumLength(100);
+        RuleFor(x => x.DeliveryAddress.Municipality).NotEmpty().MaximumLength(100);
+        RuleFor(x => x.DeliveryAddress.Street).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.DeliveryAddress.AdditionalInfo).MaximumLength(500);
+        RuleFor(x => x.DesiredDeliveryTimeAtLocal)
+            .Must(BeValidDeliveryTime)
+            .WithMessage("La hora de entrega debe ser futura y corresponder al día de hoy en Cuba.");
+
         RuleFor(x => x.Items).NotEmpty();
         RuleForEach(x => x.Items).ChildRules(item =>
         {
             item.RuleFor(i => i.ProductId).NotEmpty();
-            item.RuleFor(i => i.ProductName).NotEmpty().MaximumLength(200);
             item.RuleFor(i => i.Quantity).GreaterThan(0);
-            item.RuleFor(i => i.UnitPriceAmount).GreaterThan(0);
-            item.RuleFor(i => i.UnitPriceCurrency).NotEmpty().Length(3);
         });
+    }
+
+    private bool BeValidDeliveryTime(DateTime localTime)
+    {
+        var localNow = _dateTimeProvider.LocalNow;
+        return localTime > localNow && localTime.Date == localNow.Date;
     }
 }
 
@@ -60,49 +59,82 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
 {
     private readonly IOrderRepository _orderRepository;
     private readonly ICustomerRepository _customerRepository;
+    private readonly IProductRepository _productRepository;
+    private readonly IDateTimeProvider _dateTimeProvider;
 
-    public CreateOrderCommandHandler(IOrderRepository orderRepository, ICustomerRepository customerRepository)
+    public CreateOrderCommandHandler(
+        IOrderRepository orderRepository,
+        ICustomerRepository customerRepository,
+        IProductRepository productRepository,
+        IDateTimeProvider dateTimeProvider)
     {
         _orderRepository = orderRepository;
         _customerRepository = customerRepository;
+        _productRepository = productRepository;
+        _dateTimeProvider = dateTimeProvider;
     }
 
     public async Task<Guid> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
     {
-        // Verificar que el cliente existe
-        var customer = await _customerRepository.GetByIdAsync(request.CustomerId, cancellationToken);
-        if (customer is null)
-            throw new ValidationException($"El cliente con ID {request.CustomerId} no existe.");
+        // 1. Convertir la fecha recibida (que representa hora local de Cuba) a UTC
+        var utcDesiredDelivery = _dateTimeProvider.ConvertLocalToUtc(request.DesiredDeliveryTimeAtLocal);
+        var utcNow = _dateTimeProvider.UtcNow;
 
-        // Crear VO de teléfono y dirección
+        // 2. Validar usando la hora local (opcional, puedes validar con UTC directamente)
+        var localDesired = _dateTimeProvider.ConvertToLocal(utcDesiredDelivery);
+        var localNow = _dateTimeProvider.LocalNow;
+        if (localDesired <= localNow)
+            throw new DomainException("La hora de entrega debe ser futura.");
+        if (localDesired.Date != localNow.Date)
+            throw new DomainException("La entrega solo puede programarse para hoy.");
+
         var phone = PhoneNumber.Create(request.Phone);
+
+        string city = string.IsNullOrWhiteSpace(request.DeliveryAddress.City) ? "La Habana" : request.DeliveryAddress.City;
+
         var address = Address.Create(
-            request.MainStreet,
-            request.City,
-            request.Municipality,
-            request.Street1,
-            request.Street2,
-            request.HouseNumber,
-            request.ApartmentNumber,
-            request.AdditionalInfo
+            city,
+            request.DeliveryAddress.Municipality,
+            request.DeliveryAddress.Street,
+            request.DeliveryAddress.AdditionalInfo
         );
 
+        // 1. Verificar cliente
+        var customer = await _customerRepository.GetByPhoneAsync(request.Phone, cancellationToken);
+
+        if (customer is null)
+        {
+            customer = new RestoAdmin.Domain.Entities.Customer(request.ClientName, phone, address);
+            await _customerRepository.CreateAsync(customer, cancellationToken);
+        }
+
+
+        // 3. Crear orden
         var order = new Domain.Entities.Order(
-            request.CustomerId,
+            customer.Id,
             request.ClientName,
             phone,
             address,
-            request.DesiredDeliveryTimeUtc
+            utcDesiredDelivery,
+            utcNow 
+
         );
 
+        // 4. Procesar ítems
         foreach (var itemDto in request.Items)
         {
-            var unitPrice = Money.Create(itemDto.UnitPriceAmount, itemDto.UnitPriceCurrency);
+            var product = await _productRepository.GetByIdAsync(itemDto.ProductId, cancellationToken);
+            if (product is null)
+                throw new NotFoundException(nameof(Product), itemDto.ProductId);
+
+            if (!product.IsActive)
+                throw new DomainException($"El producto '{product.Name}' no está disponible actualmente.");
+
             var orderItem = new OrderItem(
-                itemDto.ProductId,
-                itemDto.ProductName,
+                product.Id,
+                product.Name,
                 itemDto.Quantity,
-                unitPrice
+                product.Price
             );
             order.AddItem(orderItem);
         }

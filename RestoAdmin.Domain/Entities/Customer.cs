@@ -20,17 +20,11 @@ public class Customer : BaseEntity
         if (string.IsNullOrWhiteSpace(FullName.Trim())) throw new DomainValidationException(nameof(fullName), "El nombre completo es requerido.");
     }
 
-    public void UpdateName(string newName)
-    { 
-        if (string.IsNullOrWhiteSpace(newName)) throw new DomainValidationException(nameof(newName), "El nombre no puede estar vacío.");
-        FullName = newName.Trim();
-        MarkAsUpdated();
-    }
 
-    public void UpdateContact(PhoneNumber phone, Address address)
+    public void UpdateContact(string newName, Address newAddress)
     {
-        Phone = phone ?? throw new ArgumentNullException(nameof(phone));
-        DefaultAddress = address ?? throw new ArgumentNullException(nameof(address));
+        FullName = newName ?? throw new ArgumentNullException(nameof(newName));
+        DefaultAddress = newAddress ?? throw new ArgumentNullException(nameof(newAddress));
         MarkAsUpdated();
     }
 }

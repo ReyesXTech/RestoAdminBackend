@@ -45,10 +45,6 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Guid>
 
     public async Task<Guid> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        // Solo admin puede crear usuarios (según CanManageUsers)
-       // if (!_currentUserService.IsAuthenticated || _currentUserService.Role != "Admin")
-           // throw new DomainException("Solo administradores pueden crear usuarios.");
-
         // Verificar si ya existe un usuario con el mismo nombre completo
         var existing = await _userRepository.GetByCredentialsAsync(request.FullName, cancellationToken);
         if (existing is not null)

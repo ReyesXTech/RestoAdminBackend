@@ -1,0 +1,17 @@
+$kind: http-request
+method: PUT
+url: '{{base_url}}/api/draft-orders/{{draft_order_id}}/update-preferences'
+order: 8000
+headers:
+  - key: X-Api-Key
+    value: '{{api_key}}'
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "allowWhatsAppUpdates": true,
+      "allowEmailUpdates": false,
+      "email": "maria@example.com"
+    }

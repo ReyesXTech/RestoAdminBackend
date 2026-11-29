@@ -1,8 +1,11 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using RestoAdmin.Application.Common.Models;
 using Microsoft.OpenApi.Models;
+using RestoAdmin.API.Auth;
+using RestoAdmin.Application.Common.Models;
+using System.Text;
 
 namespace RestoAdmin.API.Extensions;
 
@@ -10,7 +13,7 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
-        // JWT Authentication
+        // JWT (todo igual)
         var jwtSection = configuration.GetSection("Jwt");
         var jwtSettings = jwtSection.Get<JwtSettings>();
         if (jwtSettings is null)
@@ -19,10 +22,10 @@ public static class ServiceCollectionExtensions
         var key = Encoding.ASCII.GetBytes(jwtSettings.SecretKey);
 
         services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
             .AddJwtBearer(options =>
             {
                 options.RequireHttpsMetadata = false;
@@ -38,7 +41,18 @@ public static class ServiceCollectionExtensions
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
                 };
-            });
+            })
+              .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
+                ApiKeyAuthenticationHandler.SchemeName, null);
+
+        services.AddAuthorization(options =>
+        {
+            var defaultAuthorizationPolicyBuilder = new AuthorizationPolicyBuilder(
+                JwtBearerDefaults.AuthenticationScheme,
+                ApiKeyAuthenticationHandler.SchemeName);
+            defaultAuthorizationPolicyBuilder = defaultAuthorizationPolicyBuilder.RequireAuthenticatedUser();
+            options.DefaultPolicy = defaultAuthorizationPolicyBuilder.Build();
+        });
 
         // Swagger JWT Bearer
         services.AddSwaggerGen(c =>

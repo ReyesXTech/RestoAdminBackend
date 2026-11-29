@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RestoAdmin.API.Attributes;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Features.Order;
@@ -11,6 +13,7 @@ namespace RestoAdmin.API.Controllers;
 public class OrdersController : ApiControllerBase
 {
     [HttpGet]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<PagedResult<OrderListItemDto>>> GetOrders(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
@@ -34,14 +37,29 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPost]
-    [AllowAnonymous]
     public async Task<ActionResult<Guid>> Create(CreateOrderCommand command)
     {
         var orderId = await Mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id = orderId }, orderId);
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] UpdateOrderBody body)
+    {
+        var command = new UpdateOrderCommand(
+            id,
+            body.ClientName,
+            body.Phone,
+            body.DeliveryAddress,
+            body.DesiredDeliveryTimeAtLocal,
+            body.Items
+        );
+        await Mediator.Send(command);
+        return NoContent();
+    }
+
     [HttpGet("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<OrderDetailResponse>> GetById(Guid id)
     {
         var order = await Mediator.Send(new GetOrderByIdQuery(id));
@@ -49,6 +67,7 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/ready")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> MarkAsReady(Guid id)
     {
         await Mediator.Send(new UpdateOrderStatusCommand(id, OrderStatusAction.MarkAsReady));
@@ -56,19 +75,25 @@ public class OrdersController : ApiControllerBase
     }
 
     [HttpPatch("{id:guid}/cancel")]
-    public async Task<IActionResult> Cancel(Guid id, CancelOrderCommand command)
+    public async Task<IActionResult> Cancel(Guid id, [FromBody] CancelOrderBody body)
     {
-        if (id != command.OrderId)
-            return BadRequest("ID mismatch");
-
+        var command = new CancelOrderCommand(id, body.Reason);
         await Mediator.Send(command);
         return NoContent();
     }
 
     [HttpPatch("{id:guid}/revert-to-pending")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> RevertToPending(Guid id)
     {
         await Mediator.Send(new RevertOrderToPendingCommand(id));
         return NoContent();
+    }
+
+    [HttpPost("cancel-pending-from-today")]
+    public async Task<IActionResult> CancelPendingFromToday()
+    {
+        await Mediator.Send(new CancelPendingOrdersFromTodayCommand());
+        return Ok(new { message = "Pedidos pendientes de hoy cancelados." });
     }
 }

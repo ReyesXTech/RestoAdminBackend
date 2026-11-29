@@ -1,0 +1,7 @@
+$kind: http-request
+method: DELETE
+url: '{{base_url}}/api/draft-orders/{{draft_order_id}}/items/{{product_id}}'
+order: 7000
+headers:
+  - key: X-Api-Key
+    value: '{{api_key}}'

@@ -33,11 +33,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         {
             address.Property(a => a.City).HasColumnName("Address_City").IsRequired().HasMaxLength(100);
             address.Property(a => a.Municipality).HasColumnName("Address_Municipality").IsRequired().HasMaxLength(100);
-            address.Property(a => a.MainStreet).HasColumnName("Address_MainStreet").IsRequired().HasMaxLength(200);
-            address.Property(a => a.Street1).HasColumnName("Address_Street1").IsRequired().HasMaxLength(200);
-            address.Property(a => a.Street2).HasColumnName("Address_Street2").HasMaxLength(200);
-            address.Property(a => a.HouseNumber).HasColumnName("Address_HouseNumber").IsRequired().HasMaxLength(50);
-            address.Property(a => a.ApartmentNumber).HasColumnName("Address_ApartmentNumber").HasMaxLength(50);
+            address.Property(a => a.Street).HasColumnName("Address_Street").IsRequired().HasMaxLength(200);
             address.Property(a => a.AdditionalInfo).HasColumnName("Address_AdditionalInfo").HasMaxLength(500);
         });
 

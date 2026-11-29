@@ -7,12 +7,12 @@ Aplica patrones tácticos de **Domain‑Driven Design (DDD)** (Entidades, Objeto
 
 El sistema gestiona productos, pedidos, clientes, usuarios y tasas de cambio. Está diseñado para soportar un bot de IA que crea pedidos y un dashboard para que los operadores gestionen el ciclo de vida de los pedidos.
 
-| Capa               | Estado                            |
-| ------------------ | --------------------------------- |
-| **Domain**         | ✅ 100% implementado              |
-| **Application**    | ✅ 100% implementado              |
-| **Infrastructure** | ✅ 100% implementado              |
-| **API**            | 🚧 0% – Planificada (no iniciada) |
+| Capa               | Estado               |
+| ------------------ | -------------------- |
+| **Domain**         | ✅ 100% implementado |
+| **Application**    | ✅ 100% implementado |
+| **Infrastructure** | ✅ 100% implementado |
+| **API**            | ✅ 100% implementada |
 
 ---
 
@@ -21,7 +21,9 @@ El sistema gestiona productos, pedidos, clientes, usuarios y tasas de cambio. Es
 - **.NET 10.0** con C# 13.
 - **PostgreSQL** como base de datos, accedida mediante **Entity Framework Core**.
 - **BCrypt** para hashing de contraseñas.
-- **JWT Bearer** para autenticación.
+- **Autenticación dual**:
+  - **JWT Bearer** para operadores humanos (dashboard).
+  - **API Key** (header `X-Api-Key`) para el agente de IA.
 - **FluentValidation** para validación de entrada.
 - **MediatR** con pipelines para aspectos transversales (logging, validación).
 - **UTC DateTime** consistente en todas las marcas de tiempo.
@@ -35,7 +37,7 @@ RestoAdmin.sln
 ├── RestoAdmin.Domain # ✅ Completado
 ├── RestoAdmin.Application # ✅ Completado
 ├── RestoAdmin.Infrastructure# ✅ Completado
-└── RestoAdmin.API # 🚧 Planificada
+└── RestoAdmin.API # ✅ Completada
 
 text
 
@@ -50,12 +52,15 @@ RestoAdmin.Domain/
 │ ├── BaseEntity.cs
 │ ├── CurrentExchangeRate.cs
 │ ├── Customer.cs
+│ ├── DraftOrder.cs 🆕
+│ ├── DraftOrderItem.cs 🆕
 │ ├── Order.cs
 │ ├── OrderItem.cs
 │ ├── Product.cs
 │ └── User.cs
 ├── Enums/
 │ ├── OrderStatus.cs
+│ ├── Currency.cs
 │ ├── ProductCategory.cs
 │ └── UserRole.cs
 ├── Exceptions/
@@ -190,6 +195,44 @@ Entidad lógica singleton que mantiene las tasas de cambio actuales.
 
 **Persistencia:** Una única fila con `Id` fijo (`00000000-0000-0000-0000-000000000001`). Lógica _upsert_.
 
+#### 🆕 `DraftOrder` : `BaseEntity`
+
+Representa un pedido en construcción (borrador) usado por el agente de IA.
+
+| Propiedad                | Tipo                                  | Descripción                                                     |
+| ------------------------ | ------------------------------------- | --------------------------------------------------------------- |
+| `ClientName`             | `string?`                             | Nombre del cliente (obligatorio para confirmar)                 |
+| `Phone`                  | `PhoneNumber?`                        | Teléfono del cliente (clave para búsqueda/creación)             |
+| `DeliveryAddress`        | `Address?`                            | Dirección de entrega                                            |
+| `DesiredDeliveryTimeUtc` | `DateTime?`                           | Hora deseada de entrega (futura)                                |
+| `UpdateCustomerName`     | `bool`                                | Indica si se debe actualizar el nombre del cliente al confirmar |
+| `UpdateCustomerAddress`  | `bool`                                | Indica si se debe actualizar la dirección del cliente           |
+| `Items`                  | `IReadOnlyCollection<DraftOrderItem>` | Ítems del borrador                                              |
+| `IsComplete`             | `bool` (calculado)                    | Indica si todos los campos obligatorios están presentes         |
+
+**Comportamiento:**
+
+- `CreateEmpty()` – fábrica estática.
+- `SetClientInfo()`, `SetDeliveryAddress()`, `SetDesiredDeliveryTime()`
+- `AddItem()`, `UpdateItemQuantity()`, `RemoveItem()`
+- `SetUpdatePreferences()`
+
+#### 🆕 `DraftOrderItem`
+
+Ítem contenido en un `DraftOrder`. No es una entidad independiente; se persiste como owned type.
+
+| Propiedad     | Tipo     | Descripción                |
+| ------------- | -------- | -------------------------- |
+| `ProductId`   | `Guid`   | Identificador del producto |
+| `ProductName` | `string` | Nombre desnormalizado      |
+| `Quantity`    | `int`    | Cantidad (>0)              |
+| `UnitPrice`   | `Money`  | Precio unitario congelado  |
+
+**Comportamiento:**
+
+- `UpdateQuantity(int newQuantity)`
+- `CalculateSubtotal()` → `Money`
+
 ### 🧾 Objetos Valor (Value Objects)
 
 | VO             | Propiedades                                                                                                       | Validación                                                                 |
@@ -204,6 +247,7 @@ Entidad lógica singleton que mantiene las tasas de cambio actuales.
 - `OrderStatus`: `Pending`, `Ready`, `Cancelled`
 - `ProductCategory`: (valores definidos, almacenados como string)
 - `UserRole`: `Admin`, `Operator`
+- `Currency`: `CUP`, `USD`, `EUR`
 
 ### ⚠️ Excepciones de Dominio
 
@@ -221,6 +265,7 @@ RestoAdmin.Application/
 │ ├── Interfaces/
 │ │ ├── ICurrentExchangeRateRepository.cs
 │ │ ├── ICustomerRepository.cs
+│ │ ├── IDraftOrderRepository.cs 🆕
 │ │ ├── IOrderRepository.cs
 │ │ ├── IProductRepository.cs
 │ │ ├── ISensitiveRequest.cs
@@ -242,9 +287,20 @@ RestoAdmin.Application/
 │ │ └── Login.cs
 │ ├── Customer/
 │ │ ├── Create.cs
+│ │ ├── GetAll.cs 🆕
 │ │ ├── GetById.cs
 │ │ ├── GetByPhone.cs
 │ │ └── Update.cs
+│ ├── DraftOrder/ 🆕
+│ │ ├── ConfirmDraftOrder.cs
+│ │ ├── Create.cs
+│ │ ├── RemoveDraftOrderItem.cs
+│ │ ├── SetDraftOrderAddress.cs
+│ │ ├── SetDraftOrderClientInfo.cs
+│ │ ├── SetDraftOrderDeliveryTime.cs
+│ │ ├── AddDraftOrderItem.cs
+│ │ ├── SetDraftOrderUpdatePreferences.cs
+│ │ └── UpdateDraftOrderItemQuantity.cs
 │ ├── ExchangeRate/
 │ │ ├── GetToday.cs
 │ │ └── UpsertToday.cs
@@ -282,6 +338,7 @@ text
 - `IOrderRepository`
 - `IProductRepository`
 - `IUserRepository`
+- 🆕 `IDraftOrderRepository`
 
 #### Interfaces de Servicio
 
@@ -295,32 +352,42 @@ text
 
 ### 🚀 Features (Handlers CQRS) – Todas implementadas ✅
 
-| Área             | Archivo              | Descripción                                                                                   |
-| ---------------- | -------------------- | --------------------------------------------------------------------------------------------- |
-| **Auth**         | `Login.cs`           | `LoginCommand` (FullName, Password). Retorna `LoginResponse`. Implementa `ISensitiveRequest`. |
-| **Customer**     | `Create.cs`          | Registra nuevo cliente.                                                                       |
-|                  | `GetById.cs`         | Obtiene cliente por `Guid`.                                                                   |
-|                  | `GetByPhone.cs`      | Busca cliente por teléfono.                                                                   |
-|                  | `Update.cs`          | Actualiza datos del cliente.                                                                  |
-| **ExchangeRate** | `GetToday.cs`        | Obtiene la tasa actual.                                                                       |
-|                  | `UpsertToday.cs`     | Crea o actualiza la tasa singleton.                                                           |
-| **Order**        | `Cancel.cs`          | Cancela un pedido.                                                                            |
-|                  | `Create.cs`          | Crea un pedido con sus ítems.                                                                 |
-|                  | `GetById.cs`         | Obtiene detalle completo de un pedido.                                                        |
-|                  | `GetOrders.cs`       | Lista paginada y filtrada.                                                                    |
-|                  | `RevertToPending.cs` | Revierte `Ready` → `Pending`.                                                                 |
-|                  | `UpdateStatus.cs`    | Actualización genérica de estado.                                                             |
-| **Product**      | `Create.cs`          | Crea nuevo producto.                                                                          |
-|                  | `Delete.cs`          | Elimina producto.                                                                             |
-|                  | `GetById.cs`         | Obtiene producto por `Guid`.                                                                  |
-|                  | `GetScroll.cs`       | Paginación por cursor con filtros.                                                            |
-|                  | `Update.cs`          | Actualiza producto.                                                                           |
-| **User**         | `Create.cs`          | Crea nuevo usuario (solo admin).                                                              |
-|                  | `Delete.cs`          | Elimina usuario.                                                                              |
-|                  | `GetAll.cs`          | Obtiene todos los usuarios.                                                                   |
-|                  | `GetById.cs`         | Usuario por `Guid`.                                                                           |
-|                  | `GetByPhone.cs`      | Usuario por teléfono.                                                                         |
-|                  | `Update.cs`          | Actualiza perfil de usuario.                                                                  |
+| Área              | Archivo                             | Descripción                                                                                   |
+| ----------------- | ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Auth**          | `Login.cs`                          | `LoginCommand` (FullName, Password). Retorna `LoginResponse`. Implementa `ISensitiveRequest`. |
+| **Customer**      | `Create.cs`                         | Registra nuevo cliente.                                                                       |
+|                   | `GetAll.cs`                         | Obtiene todos los clientes.                                                                   |
+|                   | `GetById.cs`                        | Obtiene cliente por `Guid`.                                                                   |
+|                   | `GetByPhone.cs`                     | Busca cliente por teléfono.                                                                   |
+|                   | `Update.cs`                         | Actualiza datos del cliente.                                                                  |
+| **ExchangeRate**  | `GetToday.cs`                       | Obtiene la tasa actual.                                                                       |
+|                   | `UpsertToday.cs`                    | Crea o actualiza la tasa singleton.                                                           |
+| **Order**         | `Cancel.cs`                         | Cancela un pedido.                                                                            |
+|                   | `Create.cs`                         | Crea un pedido con sus ítems.                                                                 |
+|                   | `GetById.cs`                        | Obtiene detalle completo de un pedido.                                                        |
+|                   | `GetOrders.cs`                      | Lista paginada y filtrada.                                                                    |
+|                   | `RevertToPending.cs`                | Revierte `Ready` → `Pending`.                                                                 |
+|                   | `UpdateStatus.cs`                   | Actualización genérica de estado.                                                             |
+| **Product**       | `Create.cs`                         | Crea nuevo producto.                                                                          |
+|                   | `Delete.cs`                         | Elimina producto.                                                                             |
+|                   | `GetById.cs`                        | Obtiene producto por `Guid`.                                                                  |
+|                   | `GetScroll.cs`                      | Paginación por cursor con filtros.                                                            |
+|                   | `Update.cs`                         | Actualiza producto.                                                                           |
+| **User**          | `Create.cs`                         | Crea nuevo usuario (solo admin).                                                              |
+|                   | `Delete.cs`                         | Elimina usuario.                                                                              |
+|                   | `GetAll.cs`                         | Obtiene todos los usuarios.                                                                   |
+|                   | `GetById.cs`                        | Usuario por `Guid`.                                                                           |
+|                   | `GetByPhone.cs`                     | Usuario por teléfono.                                                                         |
+|                   | `Update.cs`                         | Actualiza perfil de usuario.                                                                  |
+| 🆕 **DraftOrder** | `Create.cs`                         | Crea un borrador vacío y retorna su `Guid`.                                                   |
+|                   | `SetDraftOrderClientInfo.cs`        | Asigna nombre y teléfono al borrador.                                                         |
+|                   | `SetDraftOrderAddress.cs`           | Asigna dirección de entrega.                                                                  |
+|                   | `SetDraftOrderDeliveryTime.cs`      | Establece hora de entrega deseada.                                                            |
+|                   | `AddDraftOrderItem.cs`              | Añade un ítem al borrador.                                                                    |
+|                   | `UpdateDraftOrderItemQuantity.cs`   | Modifica cantidad de un ítem.                                                                 |
+|                   | `RemoveDraftOrderItem.cs`           | Elimina un ítem.                                                                              |
+|                   | `SetDraftOrderUpdatePreferences.cs` | Configura si se actualizará nombre/dirección del cliente al confirmar.                        |
+|                   | `ConfirmDraftOrder.cs`              | Convierte el borrador en una `Order` real, resuelve cliente y elimina borrador.               |
 
 ### 🔄 Comportamientos Transversales (Pipelines de MediatR)
 
@@ -343,6 +410,7 @@ RestoAdmin.Infrastructure/
 │ ├── Configurations/
 │ │ ├── CurrentExchangeRateConfiguration.cs
 │ │ ├── CustomerConfiguration.cs
+│ │ ├── DraftOrderConfiguration.cs 🆕
 │ │ ├── OrderConfiguration.cs
 │ │ ├── OrderItemConfiguration.cs
 │ │ ├── ProductConfiguration.cs
@@ -351,12 +419,14 @@ RestoAdmin.Infrastructure/
 ├── Repositories/
 │ ├── CurrentExchangeRateRepository.cs
 │ ├── CustomerRepository.cs
+│ ├── DraftOrderRepository.cs 🆕
 │ ├── OrderRepository.cs
 │ ├── ProductRepository.cs
 │ └── UserRepository.cs
 ├── Services/
 │ ├── CurrentUserService.cs
 │ ├── DateTimeProvider.cs
+│ ├── DraftOrderCleanupService.cs 🆕
 │ ├── JwtService.cs
 │ └── PasswordHasher.cs
 ├── DependencyInjection.cs
@@ -373,6 +443,7 @@ text
   - `CustomerConfiguration`: Índice único en `Phone_Value`.
   - `UserConfiguration`: Índice único en `FullName`.
   - `CurrentExchangeRateConfiguration`: `Id` fijo con valor por defecto.
+  - 🆕 `DraftOrderConfiguration`: Mapea `DraftOrder` con owned types (`Phone`, `Address`) y colección owned de `DraftOrderItem` (incluyendo `Money`).
 - **Auditoría Automática:** `SaveChangesAsync` actualiza `UpdatedAtUtc` para todas las entidades modificadas **sin reflexión** (usa `PropertyEntry`).
 
 ### 🗄️ Repositorios
@@ -381,12 +452,13 @@ Todas las interfaces de repositorio están implementadas con EF Core. Todos los 
 
 ### 🛠️ Servicios
 
-| Servicio             | Implementa            | Estado          |
-| -------------------- | --------------------- | --------------- |
-| `JwtService`         | `IJwtService`         | ✅ Implementado |
-| `DateTimeProvider`   | `IDateTimeProvider`   | ✅ Implementado |
-| `CurrentUserService` | `ICurrentUserService` | ✅ Implementado |
-| `PasswordHasher`     | `IPasswordHasher`     | ✅ Implementado |
+| Servicio                      | Implementa            | Estado                                                       |
+| ----------------------------- | --------------------- | ------------------------------------------------------------ |
+| `JwtService`                  | `IJwtService`         | ✅ Implementado                                              |
+| `DateTimeProvider`            | `IDateTimeProvider`   | ✅ Implementado                                              |
+| `CurrentUserService`          | `ICurrentUserService` | ✅ Implementado                                              |
+| `PasswordHasher`              | `IPasswordHasher`     | ✅ Implementado                                              |
+| 🆕 `DraftOrderCleanupService` | `BackgroundService`   | ✅ Implementado – Elimina borradores expirados cada 6 horas. |
 
 ### 🔌 Inyección de Dependencias
 
@@ -394,15 +466,19 @@ Todas las interfaces de repositorio están implementadas con EF Core. Todos los 
 
 ---
 
-## 🌐 Capa API (`RestoAdmin.API`) – 🚧 Planificada (No implementada aún)
+## 🌐 Capa API (`RestoAdmin.API`)
 
-### 📂 Estructura Planificada
+### 📂 Estructura Real (Implementada)
 
 RestoAdmin.API/
+├── Attributes/
+│ ├── ApiKeyAttribute.cs 🆕
+│ └── JwtOrApiKeyAttribute.cs 🆕
 ├── Controllers/
 │ ├── ApiControllerBase.cs
 │ ├── AuthController.cs
 │ ├── CustomersController.cs
+│ ├── DraftOrdersController.cs 🆕
 │ ├── ExchangeRatesController.cs
 │ ├── OrdersController.cs
 │ ├── ProductsController.cs
@@ -421,28 +497,41 @@ RestoAdmin.API/
 
 text
 
-### 🔌 Endpoints Principales (anticipados)
+### 🔌 Endpoints Principales
 
-| Método HTTP | Ruta                                 | Descripción                                          |
-| ----------- | ------------------------------------ | ---------------------------------------------------- |
-| POST        | `/api/auth/login`                    | Autenticación, retorna token JWT                     |
-| GET         | `/api/orders`                        | Pedidos paginados (filtros: fecha, estado, búsqueda) |
-| POST        | `/api/orders`                        | Crear pedido (usado por el bot de IA)                |
-| PATCH       | `/api/orders/{id}/ready`             | Marcar como listo                                    |
-| PATCH       | `/api/orders/{id}/cancel`            | Cancelar pedido                                      |
-| PATCH       | `/api/orders/{id}/revert-to-pending` | Revertir pedido listo a pendiente                    |
-| GET         | `/api/customers/by-phone/{phone}`    | Buscar cliente por teléfono (para el bot)            |
-| CRUD        | `/api/products`                      | Gestión de productos                                 |
-| CRUD        | `/api/users`                         | Gestión de usuarios (solo admin)                     |
-| GET / PUT   | `/api/exchange-rates/current`        | Obtener o actualizar tasas de cambio                 |
+| Método HTTP   | Ruta                                        | Descripción                                          | Autenticación                             |
+| ------------- | ------------------------------------------- | ---------------------------------------------------- | ----------------------------------------- |
+| POST          | `/api/auth/login`                           | Autenticación, retorna token JWT                     | Público                                   |
+| GET           | `/api/orders`                               | Pedidos paginados (filtros: fecha, estado, búsqueda) | JWT                                       |
+| POST          | `/api/orders`                               | Crear pedido (manual, dashboard)                     | JWT                                       |
+| PATCH         | `/api/orders/{id}/ready`                    | Marcar como listo                                    | JWT                                       |
+| PATCH         | `/api/orders/{id}/cancel`                   | Cancelar pedido                                      | JWT                                       |
+| PATCH         | `/api/orders/{id}/revert-to-pending`        | Revertir pedido listo a pendiente                    | JWT                                       |
+| GET           | `/api/customers`                            | Lista todos los clientes                             | JWT o API Key                             |
+| GET           | `/api/customers/{id}`                       | Obtener cliente por ID                               | JWT o API Key                             |
+| GET           | `/api/customers/by-phone/{phone}`           | Buscar cliente por teléfono (usado por el bot)       | JWT o API Key                             |
+| POST/PUT      | `/api/customers`                            | Crear/actualizar cliente                             | JWT                                       |
+| CRUD          | `/api/products`                             | Gestión de productos (lectura pública para IA)       | JWT (escritura) / JWT o API Key (lectura) |
+| CRUD          | `/api/users`                                | Gestión de usuarios (solo admin)                     | JWT (Admin)                               |
+| GET / PUT     | `/api/exchange-rates/current`               | Obtener o actualizar tasas de cambio                 | JWT (PUT solo Admin)                      |
+| 🆕 POST       | `/api/draft-orders`                         | Crear borrador                                       | API Key                                   |
+| 🆕 PUT        | `/api/draft-orders/{id}/client`             | Establecer datos del cliente                         | API Key                                   |
+| 🆕 PUT        | `/api/draft-orders/{id}/address`            | Establecer dirección                                 | API Key                                   |
+| 🆕 PUT        | `/api/draft-orders/{id}/delivery-time`      | Establecer hora de entrega                           | API Key                                   |
+| 🆕 POST       | `/api/draft-orders/{id}/items`              | Añadir ítem                                          | API Key                                   |
+| 🆕 PUT/DELETE | `/api/draft-orders/{id}/items/{productId}`  | Actualizar/eliminar ítem                             | API Key                                   |
+| 🆕 PUT        | `/api/draft-orders/{id}/update-preferences` | Preferencias de actualización de cliente             | API Key                                   |
+| 🆕 POST       | `/api/draft-orders/{id}/confirm`            | Confirmar borrador y crear Order                     | API Key                                   |
 
 ### 🛡️ Middleware
 
 - **`ExceptionHandlingMiddleware`** – Captura excepciones y las mapea a códigos de estado HTTP apropiados.
 
-### 🔐 Autenticación
+### 🔐 Autenticación y Autorización
 
-JWT Bearer configurado mediante `AddAuthentication` / `AddJwtBearer` en `Program.cs`.
+- **JWT Bearer** configurado mediante `AddAuthentication` / `AddJwtBearer` en `Program.cs`.
+- **API Key** validada mediante atributo personalizado `ApiKeyAttribute`.
+- **Atributo híbrido `JwtOrApiKeyAttribute`** – Permite acceso con JWT **o** API Key en endpoints seleccionados (lectura de clientes y productos).
 
 ---
 
@@ -458,17 +547,20 @@ JWT Bearer configurado mediante `AddAuthentication` / `AddJwtBearer` en `Program
 | `Customers`            | `Phone_Value` con índice único.                                                  |
 | `Users`                | `FullName` con índice único.                                                     |
 | `CurrentExchangeRates` | Una sola fila con `Id` fijo.                                                     |
+| 🆕 `DraftOrders`       | Almacena borradores. Incluye columnas owned para dirección y colección de ítems. |
 
 ---
 
 ## 🔒 Seguridad y Buenas Prácticas
 
 - **JWT** con tokens de corta duración (expiración configurable).
+- **API Key** para autenticación de agentes externos sin exponer credenciales de usuario.
 - **BCrypt** con _work factor_ 11 para hashing de contraseñas.
 - **Protección de datos sensibles** en logs mediante `ISensitiveRequest`.
 - **Sin reflexión** para auditoría o asignación de IDs.
 - **Migraciones de EF Core** con política de reintentos ante fallos.
 - **UTC en todas partes** – todas las marcas de tiempo se almacenan en UTC.
+- **Limpieza automática** de borradores abandonados mediante `BackgroundService`.
 
 ---
 
@@ -479,12 +571,13 @@ JWT Bearer configurado mediante `AddAuthentication` / `AddJwtBearer` en `Program
 | **Domain**         | 100%       | ✅ Completamente implementada |
 | **Application**    | 100%       | ✅ Todas las features listas  |
 | **Infrastructure** | 100%       | ✅ Completamente implementada |
-| **API**            | 0%         | 🚧 Planificada, no iniciada   |
+| **API**            | 100%       | ✅ Implementada y funcional   |
 
 ---
 
 ## 📅 Historial de Versiones
 
-| Fecha      | Cambios                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-04-11 | Confirmadas todas las features de Application. Eliminadas marcas de "placeholder". Clarificado que la API es la única capa pendiente. |
+| Fecha      | Cambios                                                                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-04-11 | Confirmadas todas las features de Application. Eliminadas marcas de "placeholder". Clarificado que la API es la única capa pendiente.                                                                          |
+| 2026-04-14 | **Actualización mayor**: Incorporación de entidades `DraftOrder` y `DraftOrderItem`. Autenticación por API Key. Endpoints híbridos (`JwtOrApiKey`). Limpieza automática de borradores. API completada al 100%. |

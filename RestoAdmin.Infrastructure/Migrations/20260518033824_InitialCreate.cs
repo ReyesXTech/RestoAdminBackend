@@ -36,11 +36,7 @@ namespace RestoAdmin.Infrastructure.Migrations
                     Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Address_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Address_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Address_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Address_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Address_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Address_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    Address_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Address_Street = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Address_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
@@ -48,6 +44,21 @@ namespace RestoAdmin.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Customers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "IdempotencyKeys",
+                columns: table => new
+                {
+                    Key = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    ResponseBody = table.Column<string>(type: "text", nullable: false),
+                    StatusCode = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_IdempotencyKeys", x => x.Key);
                 });
 
             migrationBuilder.CreateTable(
@@ -59,19 +70,16 @@ namespace RestoAdmin.Infrastructure.Migrations
                     ClientName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Delivery_City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     Delivery_Municipality = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Delivery_MainStreet = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Delivery_Street1 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Delivery_Street2 = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Delivery_HouseNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    Delivery_ApartmentNumber = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: true),
+                    Delivery_Street = table.Column<string>(type: "character varying(400)", maxLength: 400, nullable: false),
                     Delivery_AdditionalInfo = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Phone_Value = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     Total_Amount = table.Column<decimal>(type: "numeric(18,2)", nullable: false),
                     Total_Currency = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: false, defaultValue: "CUP"),
-                    OrderTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    DesiredDeliveryTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    ReadyTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
-                    CanceledTimeUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CreationAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    DesiredDeliveryAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ReadyAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CanceledAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CancelReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     Status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
                     CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     UpdatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
@@ -100,6 +108,19 @@ namespace RestoAdmin.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Products", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "TokenBlacklist",
+                columns: table => new
+                {
+                    Token = table.Column<string>(type: "character varying(800)", maxLength: 800, nullable: false),
+                    ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    RevokedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_TokenBlacklist", x => x.Token);
                 });
 
             migrationBuilder.CreateTable(
@@ -161,19 +182,24 @@ namespace RestoAdmin.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_IdempotencyKeys_ExpiresAtUtc",
+                table: "IdempotencyKeys",
+                column: "ExpiresAtUtc");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_OrderItems_ProductId",
                 table: "OrderItems",
                 column: "ProductId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Orders_CreationAtUtc",
+                table: "Orders",
+                column: "CreationAtUtc");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Orders_CustomerId",
                 table: "Orders",
                 column: "CustomerId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_Orders_OrderTimeUtc",
-                table: "Orders",
-                column: "OrderTimeUtc");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Orders_Status",
@@ -193,7 +219,13 @@ namespace RestoAdmin.Infrastructure.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_Products_Name",
                 table: "Products",
-                column: "Name");
+                column: "Name",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_TokenBlacklist_ExpiresAtUtc",
+                table: "TokenBlacklist",
+                column: "ExpiresAtUtc");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_FullName",
@@ -217,10 +249,16 @@ namespace RestoAdmin.Infrastructure.Migrations
                 name: "Customers");
 
             migrationBuilder.DropTable(
+                name: "IdempotencyKeys");
+
+            migrationBuilder.DropTable(
                 name: "OrderItems");
 
             migrationBuilder.DropTable(
                 name: "Products");
+
+            migrationBuilder.DropTable(
+                name: "TokenBlacklist");
 
             migrationBuilder.DropTable(
                 name: "Users");

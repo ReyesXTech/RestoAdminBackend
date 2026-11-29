@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RestoAdmin.Application.Features.User;
@@ -8,6 +9,7 @@ namespace RestoAdmin.API.Controllers;
 public class UsersController : ApiControllerBase
 {
     [HttpPost]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<Guid>> Create(CreateUserCommand command)
     {
         var userId = await Mediator.Send(command);
@@ -15,6 +17,7 @@ public class UsersController : ApiControllerBase
     }
 
     [HttpGet]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<List<UserResponse>>> GetAll()
     {
         var users = await Mediator.Send(new GetAllUsersQuery());
@@ -22,6 +25,7 @@ public class UsersController : ApiControllerBase
     }
 
     [HttpGet("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<UserResponse>> GetById(Guid id)
     {
         var user = await Mediator.Send(new GetUserByIdQuery(id));
@@ -29,6 +33,7 @@ public class UsersController : ApiControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> Update(Guid id, UpdateUserCommand command)
     {
         if (id != command.Id)
@@ -38,7 +43,19 @@ public class UsersController : ApiControllerBase
         return NoContent();
     }
 
+    [HttpPut("{id:guid}/role")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> UpdateRole(Guid id, UpdateRoleCommand command)
+    {
+        if (id != command.UserId)
+            return BadRequest("El ID de la ruta no coincide con el cuerpo de la solicitud.");
+
+        await Mediator.Send(command);
+        return NoContent();
+    }
+
     [HttpDelete("{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<IActionResult> Delete(Guid id)
     {
         await Mediator.Send(new DeleteUserCommand(id));

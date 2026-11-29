@@ -37,7 +37,7 @@ public class GetAllUsersQueryHandler : IRequestHandler<GetAllUsersQuery, List<Us
         return users.Select(u => new UserResponse(
             u.Id,
             u.FullName,
-            u.Phone?.Value,
+            u.Phone?.ToDisplayString(),
             u.Role.ToString(),
             u.CreatedAtUtc,
             u.LastLoginUtc,

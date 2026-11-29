@@ -1,0 +1,21 @@
+$kind: collection
+name: 'RestoAdmin API'
+description: 'Postman v3 collection structure for the RestoAdmin backend API.'
+variables:
+  - key: base_url
+    value: 'http://localhost:5000'
+  - key: jwt_token
+    value: ''
+  - key: api_key
+    value: ''
+  - key: product_id
+    value: '00000000-0000-0000-0000-000000000001'
+  - key: customer_id
+    value: '00000000-0000-0000-0000-000000000002'
+  - key: order_id
+    value: '00000000-0000-0000-0000-000000000003'
+  - key: draft_order_id
+    value: '00000000-0000-0000-0000-000000000004'
+  - key: user_id
+    value: '00000000-0000-0000-0000-000000000005'
+order: 1000

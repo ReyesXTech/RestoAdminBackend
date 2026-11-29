@@ -13,7 +13,7 @@ public record UpdateProductCommand(
     string Description,
     string DetailedDescription,
     decimal PriceAmount,
-    string PriceCurrency,
+    Currency PriceCurrency,
     ProductCategory Category,
     string? ImageUrl,
     bool? IsActive
@@ -28,7 +28,7 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
         RuleFor(x => x.Description).NotEmpty().MaximumLength(500);
         RuleFor(x => x.DetailedDescription).NotEmpty().MaximumLength(2000);
         RuleFor(x => x.PriceAmount).GreaterThan(0);
-        RuleFor(x => x.PriceCurrency).NotEmpty().Length(3);
+        RuleFor(x => x.PriceCurrency).IsInEnum();
         RuleFor(x => x.Category).IsInEnum();
         RuleFor(x => x.ImageUrl).MaximumLength(500);
     }
@@ -59,7 +59,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
             request.Category
         );
 
-        if (request.ImageUrl is not null)
+        if (!string.IsNullOrWhiteSpace(request.ImageUrl))
             product.UpdateImage(request.ImageUrl);
 
         if (request.IsActive.HasValue)

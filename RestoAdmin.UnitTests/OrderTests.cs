@@ -1,79 +1,202 @@
+using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
 using System;
 using Xunit;
-using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.ValueObjects;
-using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.UnitTests;
 
 public class OrderTests
 {
+    private readonly Guid _customerId = Guid.NewGuid();
+    private readonly Address _address = Address.Create("La Habana", "Plaza", "Calle 23 #123 e/ L y M");
+    private readonly PhoneNumber _phone = PhoneNumber.Create("+5351234567");
+
     [Fact]
     public void CreateOrder_Valid_SetsProperties()
     {
-        var cid = Guid.NewGuid();
-        var a = Address.Create("Main","City","Municipality","S1",null,"123");
-        var phone = PhoneNumber.Create("+12345678901");
-        var order = new Order(cid, "Client", phone, a, DateTime.UtcNow.AddHours(1));
+        var createdAt = DateTime.UtcNow;
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var order = new Order(_customerId, "Client", _phone, _address, desiredTime, createdAt);
+        Assert.Equal(_customerId, order.CustomerId);
 
-        Assert.Equal(cid, order.CustomerId);
-        Assert.Equal("Client", order.ClientName);
-        Assert.Equal(RestoAdmin.Domain.Enums.OrderStatus.Pending, order.Status);
+        Assert.Equal(OrderStatus.Pendiente, order.Status);
+        Assert.Equal(createdAt, order.CreationAtUtc);
+        Assert.Equal(desiredTime, order.DesiredDeliveryAtUtc);
     }
 
     [Fact]
-    public void AddItem_RecalculateTotal()
+    public void CreateOrder_WithEmptyCustomerId_ThrowsDomainValidationException()
     {
-        var cid = Guid.NewGuid();
-        var a = Address.Create("Main","City","Municipality","S1",null,"123");
-        var phone = PhoneNumber.Create("+12345678901");
-        var order = new Order(cid, "Client", phone, a, DateTime.UtcNow.AddHours(1));
+        var emptyCustomerId = Guid.Empty;
+        var clientName = "Client";
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
 
-        var item = new OrderItem(Guid.NewGuid(), "P", 2, Money.Create(5, "CUP"));
-        order.AddItem(item);
-
-        Assert.Single(order.Items);
-        Assert.Equal(10m, order.Total.Amount);
+        // Solo verificamos el tipo de excepción
+        Assert.Throws<DomainValidationException>(
+            () => new Order(emptyCustomerId, clientName, _phone,
+			_address, desiredTime, createdAt));
     }
 
     [Fact]
-    public void AddItem_WhenNotPending_Throws()
+    public void CreateOrder_WithEmptyClientName_ThrowsDomainValidationException()
     {
-        var cid = Guid.NewGuid();
-        var a = Address.Create("Main","City","Municipality","S1",null,"123");
-        var phone = PhoneNumber.Create("+12345678901");
-        var order = new Order(cid, "Client", phone, a, DateTime.UtcNow.AddHours(1));
+        var customerId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
 
-        order.MarkAsReady();
-        Assert.Throws<DomainException>(() => order.AddItem(new OrderItem(Guid.NewGuid(), "P", 1, Money.Create(1))));
+        Assert.Throws<DomainValidationException>(
+            () => new Order(customerId, "", _phone,
+			_address, desiredTime, createdAt));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void CreateOrder_WithNullOrWhitespaceClientName_ThrowsDomainValidationException(string invalidName)
+    {
+        var customerId = Guid.NewGuid();
+        var desiredTime = DateTime.UtcNow.AddHours(1);
+        var createdAt = DateTime.UtcNow;
+
+        Assert.Throws<DomainValidationException>(
+            () => new Order(customerId, invalidName,
+			_phone, _address, desiredTime, createdAt));
     }
 
     [Fact]
-    public void UpdateItemQuantity_Works()
-    {
-        var cid = Guid.NewGuid();
-        var a = Address.Create("Main","City","Municipality","S1",null,"123");
-        var phone = PhoneNumber.Create("+12345678901");
-        var order = new Order(cid, "Client", phone, a, DateTime.UtcNow.AddHours(1));
+	public void AddItem_RecalculateTotal()
+	{
+		var order = CreateOrder();
+		var item = new OrderItem(Guid.NewGuid(), "P", 2,
+			Money.Create(5, Currency.CUP));
+		order.AddItem(item);
+		Assert.Single(order.Items);
+		Assert.Equal(10m, order.Total.Amount);
+	}
 
-        var productId = Guid.NewGuid();
-        var item = new OrderItem(productId, "P", 2, Money.Create(5, "CUP"));
-        order.AddItem(item);
+	[Fact]
+	public void AddItem_WhenNotPending_Throws()
+	{
+		var order = CreateOrder();
+		order.MarkAsReady(DateTime.UtcNow);
+		Assert.Throws<DomainException>(
+			() => order.
+			AddItem(new OrderItem(Guid.NewGuid(), "P", 1, Money.Create(1))));
+	}
 
-        order.UpdateItemQuantity(productId, 5);
-        Assert.Equal(5, order.Items.First().Quantity);
-        Assert.Equal(25m, order.Total.Amount);
-    }
+	[Fact]
+	public void UpdateItemQuantity_Works()
+	{
+		var order = CreateOrder();
+		var productId = Guid.NewGuid();
+		var item = new OrderItem(productId, "P", 2, Money.Create(5, Currency.CUP));
+		order.AddItem(item);
 
-    [Fact]
-    public void Cancel_Order_SetsStatusCancelled()
-    {
-        var cid = Guid.NewGuid();
-        var a = Address.Create("Main","City","Municipality","S1",null,"123");
-        var phone = PhoneNumber.Create("+12345678901");
-        var order = new Order(cid, "Client", phone, a, DateTime.UtcNow.AddHours(1));
+		order.UpdateItemQuantity(productId, 5);
+		Assert.Equal(5, order.Items.First().Quantity);
+		Assert.Equal(25m, order.Total.Amount);
+	}
 
-        order.Cancel("Cliente pidió cancelar");
-        Assert.Equal(RestoAdmin.Domain.Enums.OrderStatus.Cancelled, order.Status);
-    }
+	[Fact]
+	public void Cancel_Order_SetsStatusCancelledAndReason()
+	{
+		var order = CreateOrder();
+		var canceledAt = DateTime.UtcNow;
+		order.Cancel("Cliente pidió cancelar", canceledAt);
+		Assert.Equal(OrderStatus.Cancelado, order.Status);
+		Assert.Equal("Cliente pidió cancelar", order.CancelReason);
+		Assert.Equal(canceledAt, order.CanceledAtUtc);
+	}
+
+	[Fact]
+	public void Cancel_WithoutReason_UsesDefault()
+	{
+		var order = CreateOrder();
+		var canceledAt = DateTime.UtcNow;
+		order.Cancel(null, canceledAt);
+		Assert.Equal("Cancelado por el usuario", order.CancelReason);
+		Assert.Equal(canceledAt, order.CanceledAtUtc);
+	}
+
+	[Fact]
+	public void Cancel_WhenAlreadyCancelled_Throws()
+	{
+		var order = CreateOrder();
+		order.Cancel(null, DateTime.UtcNow);
+		Assert.Throws<DomainException>(() => order.Cancel(null, DateTime.UtcNow));
+	}
+
+	[Fact]
+	public void Cancel_WhenReady_Throws()
+	{
+		var order = CreateOrder();
+		order.MarkAsReady(DateTime.UtcNow);
+		Assert.Throws<DomainException>(() => order.Cancel(null, DateTime.UtcNow));
+	}
+
+	[Fact]
+	public void MarkAsReady_FromPending_ChangesStatus()
+	{
+		var order = CreateOrder();
+		var readyAt = DateTime.UtcNow;
+		order.MarkAsReady(readyAt);
+		Assert.Equal(OrderStatus.Listo, order.Status);
+		Assert.Equal(readyAt, order.ReadyAtUtc);
+	}
+
+	[Fact]
+	public void MarkAsReady_WhenAlreadyReady_DoesNothing()
+	{
+		var order = CreateOrder();
+		var readyAt = DateTime.UtcNow;
+		order.MarkAsReady(readyAt);
+		var firstReadyTime = order.ReadyAtUtc;
+		order.MarkAsReady(DateTime.UtcNow.AddMinutes(5));
+		Assert.Equal(OrderStatus.Listo, order.Status);
+		Assert.Equal(firstReadyTime, order.ReadyAtUtc);
+	}
+
+	[Fact]
+	public void MarkAsReady_WhenCancelled_Throws()
+	{
+		var order = CreateOrder();
+		order.Cancel(null, DateTime.UtcNow);
+		Assert.Throws<DomainException>(() => order.MarkAsReady(DateTime.UtcNow));
+	}
+
+	[Fact]
+	public void RevertToPending_FromReady_Works()
+	{
+		var order = CreateOrder();
+		order.MarkAsReady(DateTime.UtcNow);
+		order.RevertToPending();
+		Assert.Equal(OrderStatus.Pendiente, order.Status);
+		Assert.Null(order.ReadyAtUtc);
+	}
+
+	[Fact]
+	public void RevertToPending_FromCancelled_Works()
+	{
+		var order = CreateOrder();
+		order.Cancel(null, DateTime.UtcNow);
+		order.RevertToPending();
+		Assert.Equal(OrderStatus.Pendiente, order.Status);
+		Assert.Null(order.CanceledAtUtc);
+		Assert.Null(order.CancelReason);
+	}
+
+	[Fact]
+	public void RevertToPending_WhenAlreadyPending_Throws()
+	{
+		var order = CreateOrder();
+		Assert.Throws<DomainException>(() => order.RevertToPending());
+	}
+
+    private Order CreateOrder() =>
+        new(_customerId, "Client", _phone, _address, DateTime.UtcNow.AddHours(1), DateTime.UtcNow);
+
+
 }

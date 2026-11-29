@@ -1,0 +1,18 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/products'
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'
+queryParams:
+  - key: page
+    value: '1'
+  - key: pageSize
+    value: '20'
+  - key: searchTerm
+    value: ''
+  - key: category
+    value: ''
+  - key: isActive
+    value: ''

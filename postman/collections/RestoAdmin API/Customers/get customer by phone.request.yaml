@@ -1,0 +1,7 @@
+$kind: http-request
+method: GET
+url: '{{base_url}}/api/customers/by-phone/+5355512345'
+order: 3000
+headers:
+  - key: Authorization
+    value: 'Bearer {{jwt_token}}'

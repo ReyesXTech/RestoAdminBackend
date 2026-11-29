@@ -7,6 +7,7 @@ namespace RestoAdmin.Application.Abstractions.Interfaces;
 public interface IProductRepository
 {
     Task<Product?> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<Product?> GetByNameAsync(string name, CancellationToken cancellationToken = default);
     
     Task<PagedResult<Product>> GetPagedAsync(
         int page,
