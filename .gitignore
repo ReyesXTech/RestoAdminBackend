@@ -80,6 +80,9 @@ Thumbs.db
 .env
 secrets.json
 appsettings.*.Secrets.json
+# ➕ Config de entorno con placeholders/secretos de producción: NUNCA se versiona
+appsettings.Production.json
+appsettings.Development.json
 
 # Azure
 *.publishsettings
