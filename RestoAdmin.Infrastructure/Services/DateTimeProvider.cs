@@ -8,7 +8,9 @@ public class DateTimeProvider : IDateTimeProvider
         TimeZoneInfo.FindSystemTimeZoneById("America/Havana");
 
     public DateTime UtcNow => DateTime.UtcNow;
-    public DateOnly Today => DateOnly.FromDateTime(UtcNow);
+    // El "hoy" del restaurante es el de Cuba, no el UTC (entre 19:00 y 24:00 en Cuba
+    // el UTC ya es el día siguiente).
+    public DateOnly Today => DateOnly.FromDateTime(LocalNow);
 
     public DateTime LocalNow => TimeZoneInfo.ConvertTimeFromUtc(UtcNow, CubaTimeZone);
 

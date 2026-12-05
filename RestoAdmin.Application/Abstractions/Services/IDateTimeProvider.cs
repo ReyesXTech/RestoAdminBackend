@@ -1,7 +1,7 @@
 public interface IDateTimeProvider
 {
     DateTime UtcNow { get; }
-    DateOnly Today { get; } // en UTC o local según convenga
+    DateOnly Today { get; } // día actual en la zona horaria del restaurante (Cuba)
 
     // Métodos para manejar la zona horaria del restaurante
     DateTime LocalNow { get; }
