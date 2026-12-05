@@ -1,43 +1,53 @@
-﻿using MediatR;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
 using RestoAdmin.Application.Features.User;
-using RestoAdmin.Domain.Enums; // Asegura que UserRole se resuelva
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Infrastructure.Persistence;
-// Nota: Si tu IDE marca error en CreateUserCommand, añade el using de tu carpeta de Commands, 
-// por ejemplo: using RestoAdmin.Application.Features.Users.Commands;
 
 namespace RestoAdmin.API.Extensions;
 
 public static class DatabaseInitializationExtensions
 {
+    // Fallbacks only for a local run without configuration; the compose file passes
+    // Seed__AdminPassword / Seed__AdminPhone from the .env file.
+    private const string DefaultAdminPassword = "Admin123!";
+    private const string DefaultAdminPhone = "+5350000000";
+
     public static async Task InitializeDatabaseAsync(this IApplicationBuilder app)
     {
         using var scope = app.ApplicationServices.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
+        var services = scope.ServiceProvider;
+        var dbContext = services.GetRequiredService<ApplicationDbContext>();
+        var mediator = services.GetRequiredService<ISender>();
+        var configuration = services.GetRequiredService<IConfiguration>();
 
-        // 1. Aplicar migraciones pendientes automáticamente al arrancar
+        // Apply pending migrations on startup.
         await dbContext.Database.MigrateAsync();
 
-        // 2. Crear el usuario admin inicial si la tabla de usuarios está vacía
-        if (!await dbContext.Users.AnyAsync())
+        // Create the initial admin user only when the table is empty.
+        if (await dbContext.Users.AnyAsync())
         {
-            var command = new CreateUserCommand(
-                FullName: "admin",
-                Phone: "+5350000000", // Número genérico para el repo público
-                Role: UserRole.Admin,
-                Password: "Admin123!"
-            );
+            return;
+        }
 
-            try
-            {
-                await mediator.Send(command);
-                Console.WriteLine("✅ Usuario admin inicial creado correctamente en la base de datos.");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"⚠️ No se pudo crear el usuario admin inicial: {ex.Message}");
-            }
+        var adminPassword = configuration["Seed:AdminPassword"] ?? DefaultAdminPassword;
+        var adminPhone = configuration["Seed:AdminPhone"] ?? DefaultAdminPhone;
+
+        var command = new CreateUserCommand(
+            FullName: "admin",
+            Phone: adminPhone,
+            Role: UserRole.Admin,
+            Password: adminPassword
+        );
+
+        try
+        {
+            await mediator.Send(command);
+            Console.WriteLine("Initial admin user created.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Could not create the initial admin user: {ex.Message}");
         }
     }
 }
