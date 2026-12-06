@@ -9,6 +9,7 @@ public record GetAllUsersQuery : IRequest<List<UserResponse>>;
 public record UserResponse(
     Guid Id,
     string FullName,
+    string? Email,
     string? Phone,
     string Role,
     DateTime CreatedAtUtc,
@@ -37,6 +38,7 @@ public class GetAllUsersQueryHandler : IRequestHandler<GetAllUsersQuery, List<Us
         return users.Select(u => new UserResponse(
             u.Id,
             u.FullName,
+            u.Email,
             u.Phone?.ToDisplayString(),
             u.Role.ToString(),
             u.CreatedAtUtc,

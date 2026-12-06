@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using RestoAdmin.Domain.Common;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.ValueObjects;
@@ -7,18 +8,32 @@ namespace RestoAdmin.Domain.Entities;
 
 public class User : BaseEntity, ITenantEntity
 {
+    public const int MaxEmailLength = 320;
+
+    private static readonly Regex EmailPattern = new(
+        @"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     public Guid TenantId { get; set; }
     public string FullName { get; private set; }
     public PhoneNumber Phone { get; private set; }
     public UserRole Role { get; private set; }
     public string PasswordHash { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Email de login. Único en TODO el sistema (no por tenant): es el identificador
+    /// que permite entrar sin saber a qué restaurante perteneces.
+    /// Es opcional en la entidad porque los usuarios históricos no tienen; las altas
+    /// nuevas lo exigen desde la capa de aplicación.
+    /// </summary>
+    public string? Email { get; private set; }
+
     public DateTime? LastLoginUtc { get; private set; }
     public bool IsActive { get; private set; } = true;
 
     private User() { }
 
-    public User(string fullName, UserRole role, string passwordHash, PhoneNumber phone)
+    public User(string fullName, UserRole role, string passwordHash, PhoneNumber phone, string? email = null)
     {
         FullName = fullName ?? throw new ArgumentNullException(nameof(fullName));
         Role = role;
@@ -26,6 +41,35 @@ public class User : BaseEntity, ITenantEntity
         PasswordHash = passwordHash ?? throw new ArgumentNullException(nameof(passwordHash));
 
         if (string.IsNullOrWhiteSpace(FullName.Trim())) throw new DomainValidationException(nameof(fullName), "El nombre completo es requerido.");
+
+        if (!string.IsNullOrWhiteSpace(email))
+            Email = NormalizeEmail(email);
+    }
+
+    /// <summary>
+    /// Normaliza y valida el email. Minúsculas y sin espacios, para que
+    /// "Juan@X.com" y "juan@x.com" sean el mismo usuario.
+    /// </summary>
+    public static string NormalizeEmail(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new DomainValidationException(nameof(email), "El email es requerido.");
+
+        var normalized = email.Trim().ToLowerInvariant();
+
+        if (normalized.Length > MaxEmailLength)
+            throw new DomainValidationException(nameof(email), $"El email no puede exceder {MaxEmailLength} caracteres.");
+
+        if (!EmailPattern.IsMatch(normalized))
+            throw new DomainValidationException(nameof(email), "El email no tiene un formato válido.");
+
+        return normalized;
+    }
+
+    public void UpdateEmail(string? email)
+    {
+        Email = string.IsNullOrWhiteSpace(email) ? null : NormalizeEmail(email);
+        MarkAsUpdated();
     }
 
     public void UpdateProfile(string newName, PhoneNumber newPhone)

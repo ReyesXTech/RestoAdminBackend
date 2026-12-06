@@ -47,6 +47,18 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.FullName == fullName && u.IsActive, ct);
     }
 
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters a propósito: el login ocurre antes de saber el tenant.
+        // El email es único global, así que no hay ambigüedad posible.
+        var normalized = Domain.Entities.User.NormalizeEmail(email);
+
+        return await _context.Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email == normalized, ct);
+    }
+
     public async Task<Guid> CreateAsync(User user, CancellationToken ct = default)
     {
         await _context.Users.AddAsync(user, ct);

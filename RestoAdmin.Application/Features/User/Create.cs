@@ -11,6 +11,7 @@ namespace RestoAdmin.Application.Features.User;
 
 public record CreateUserCommand(
     string FullName,
+    string Email,
     string Phone,
     UserRole Role,
     string Password
@@ -21,6 +22,10 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
     public CreateUserCommandValidator()
     {
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.Email)
+            .NotEmpty().WithMessage("El email es requerido para poder iniciar sesión.")
+            .MaximumLength(Domain.Entities.User.MaxEmailLength)
+            .EmailAddress().WithMessage("El email no tiene un formato válido.");
         RuleFor(x => x.Password).NotEmpty().MinimumLength(6);
         RuleFor(x => x.Role).IsInEnum();
         RuleFor(x => x.Phone).MaximumLength(20);
@@ -45,18 +50,21 @@ public class CreateUserCommandHandler : IRequestHandler<CreateUserCommand, Guid>
 
     public async Task<Guid> Handle(CreateUserCommand request, CancellationToken cancellationToken)
     {
-        // Verificar si ya existe un usuario con el mismo nombre completo
+        // El email es único global: es el identificador de login.
+        var emailTaken = await _userRepository.GetByEmailAsync(request.Email, cancellationToken);
+        if (emailTaken is not null)
+            throw new ValidationException("Ya existe un usuario con ese email.");
+
+        // Y el nombre sigue siendo único dentro del restaurante.
         var existing = await _userRepository.GetByCredentialsAsync(request.FullName, cancellationToken);
         if (existing is not null)
-            throw new ValidationException("Ya existe un usuario con ese nombre.");
+            throw new ValidationException("Ya existe un usuario con ese nombre en este restaurante.");
 
         var passwordHash = _passwordHasher.Hash(request.Password);
 
-        // Crear el ValueObject PhoneNumber (requerido)
-        var phone = PhoneNumber.Create(request.Phone); // asumiendo que request.Phone es string
+        var phone = PhoneNumber.Create(request.Phone);
 
-        var user = new Domain.Entities.User(request.FullName, request.Role, passwordHash, phone);
-
+        var user = new Domain.Entities.User(request.FullName, request.Role, passwordHash, phone, request.Email);
 
         return await _userRepository.CreateAsync(user, cancellationToken);
     }

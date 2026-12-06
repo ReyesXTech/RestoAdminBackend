@@ -24,6 +24,7 @@ public class GetUserByIdQueryHandler : IRequestHandler<GetUserByIdQuery, UserRes
         return new UserResponse(
             user.Id,
             user.FullName,
+            user.Email,
             user.Phone?.ToDisplayString(),
             user.Role.ToString(),
             user.CreatedAtUtc,

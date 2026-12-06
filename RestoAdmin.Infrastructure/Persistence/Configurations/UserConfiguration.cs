@@ -38,6 +38,14 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(500);
 
+        // Email de login: único en TODO el sistema, no por tenant.
+        // Es lo que permite entrar sin saber a qué restaurante perteneces.
+        // Nullable para no romper usuarios históricos; las altas nuevas lo exigen.
+        builder.Property(u => u.Email)
+            .HasMaxLength(Domain.Entities.User.MaxEmailLength);
+
+        builder.HasIndex(u => u.Email).IsUnique();
+
         builder.Property(u => u.LastLoginUtc);
         builder.Property(u => u.IsActive)
             .HasDefaultValue(true);

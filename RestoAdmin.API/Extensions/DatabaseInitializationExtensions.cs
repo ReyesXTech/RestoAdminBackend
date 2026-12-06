@@ -11,9 +11,12 @@ namespace RestoAdmin.API.Extensions;
 public static class DatabaseInitializationExtensions
 {
     // Fallbacks only for a local run without configuration; the compose file passes
-    // Seed__AdminPassword / Seed__AdminPhone from the .env file.
+    // Seed__AdminPassword / Seed__AdminPhone / Seed__AdminEmail from the .env file.
     private const string DefaultAdminPassword = "Admin123!";
     private const string DefaultAdminPhone = "+5350000000";
+
+    // Email del administrador inicial. Es el identificador de login del SaaS.
+    private const string DefaultAdminEmail = "admin@restoadmin.local";
 
     public static async Task InitializeDatabaseAsync(this IApplicationBuilder app)
     {
@@ -59,9 +62,11 @@ public static class DatabaseInitializationExtensions
 
         var adminPassword = configuration["Seed:AdminPassword"] ?? DefaultAdminPassword;
         var adminPhone = configuration["Seed:AdminPhone"] ?? DefaultAdminPhone;
+        var adminEmail = configuration["Seed:AdminEmail"] ?? DefaultAdminEmail;
 
         var command = new CreateUserCommand(
             FullName: "admin",
+            Email: adminEmail,
             Phone: adminPhone,
             Role: UserRole.Admin,
             Password: adminPassword

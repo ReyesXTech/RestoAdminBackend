@@ -44,4 +44,33 @@ public class UserTests
         var user = new User("John", UserRole.Operador, "hash", phone);
         Assert.Throws<DomainValidationException>(() => user.UpdatePassword(string.Empty));
     }
+
+    [Fact]
+    public void CreateUser_WithEmail_NormalizesToLowercaseAndTrims()
+    {
+        var phone = PhoneNumber.Create("+5351234567");
+        var user = new User("John", UserRole.Admin, "hash", phone, "  John@Example.COM ");
+
+        Assert.Equal("john@example.com", user.Email);
+    }
+
+    [Fact]
+    public void CreateUser_WithInvalidEmail_Throws()
+    {
+        var phone = PhoneNumber.Create("+5351234567");
+
+        Assert.Throws<DomainValidationException>(() =>
+            new User("John", UserRole.Admin, "hash", phone, "no-es-un-email"));
+    }
+
+    [Fact]
+    public void UpdateEmail_Null_RemovesEmail()
+    {
+        var phone = PhoneNumber.Create("+5351234567");
+        var user = new User("John", UserRole.Admin, "hash", phone, "john@example.com");
+
+        user.UpdateEmail(null);
+
+        Assert.Null(user.Email);
+    }
 }

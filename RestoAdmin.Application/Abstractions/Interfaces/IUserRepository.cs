@@ -19,6 +19,14 @@ public interface IUserRepository
     /// </summary>
     Task<User?> GetByCredentialsAsync(string fullName, Guid tenantId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Busca por email en TODO el sistema (sin filtro de tenant).
+    ///
+    /// Es el camino nuevo del login: el email es único global, así que identifica
+    /// al usuario y de él sale su <c>TenantId</c>.
+    /// </summary>
+    Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
+
     Task<Guid> CreateAsync(User user, CancellationToken ct = default);
     Task UpdateAsync(User user, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);
