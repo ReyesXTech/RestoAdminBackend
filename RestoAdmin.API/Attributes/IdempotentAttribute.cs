@@ -1,7 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Infrastructure.Persistence;
 using System.Text.Json;
 
@@ -28,7 +30,13 @@ public class IdempotentAttribute : Attribute, IAsyncActionFilter
         }
 
         var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-        var cacheKey = $"Idempotency_{key}";
+
+        // La clave de caché lleva el tenant: antes era solo el valor del header,
+        // así que dos restaurantes con la misma X-Idempotency-Key se devolvían
+        // la respuesta del otro. La PK de la tabla también es (TenantId, Key).
+        var tenantId = context.HttpContext.RequestServices
+            .GetRequiredService<ITenantProvider>().TenantId;
+        var cacheKey = $"Idempotency_{tenantId}_{key}";
 
         if (cache.TryGetValue(cacheKey, out CachedResponse? cached))
         {

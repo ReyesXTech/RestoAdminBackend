@@ -1,10 +1,12 @@
-﻿using RestoAdmin.Domain.ValueObjects;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class OrderItem
+public class OrderItem : ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public Guid OrderId { get; private set; }
     public Guid ProductId { get; private set; }
     public string ProductName { get; private set; }

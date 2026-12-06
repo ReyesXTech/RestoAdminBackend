@@ -1,11 +1,13 @@
-﻿using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class Order : BaseEntity
+public class Order : BaseEntity, ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public Guid CustomerId { get; private set; }
     public string ClientName { get; private set; }
     public Address DeliveryAddress { get; private set; }

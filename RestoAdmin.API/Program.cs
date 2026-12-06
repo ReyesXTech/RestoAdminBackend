@@ -117,6 +117,12 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowAngularApp");
 
 app.UseAuthentication();
+
+// Resuelve el restaurante del request (JWT → X-Tenant-Slug → API key del bot).
+// Va después de autenticar y antes de autorizar/main: a partir de aquí el
+// DbContext filtra todo por ese tenant.
+app.UseMiddleware<TenantResolutionMiddleware>();
+
 app.UseAuthorization();
 
 app.MapControllers();

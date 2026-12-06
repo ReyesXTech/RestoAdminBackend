@@ -73,9 +73,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasForeignKey("OrderId")
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Índices para consultas frecuentes del dashboard
-        builder.HasIndex(o => o.Status);
-        builder.HasIndex(o => o.CreationAtUtc);
-        builder.HasIndex(o => o.CustomerId);
+        // Índices para consultas frecuentes del dashboard.
+        // Todos compuestos con TenantId: el Kanban siempre filtra por restaurante,
+        // así que el índice sirve mejor y de paso refuerza el aislamiento.
+        builder.HasIndex(o => new { o.TenantId, o.Status });
+        builder.HasIndex(o => new { o.TenantId, o.CreationAtUtc });
+        builder.HasIndex(o => new { o.TenantId, o.CustomerId });
     }
 }

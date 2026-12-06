@@ -1,11 +1,13 @@
-﻿using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class User : BaseEntity
+public class User : BaseEntity, ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public string FullName { get; private set; }
     public PhoneNumber Phone { get; private set; }
     public UserRole Role { get; private set; }
@@ -49,5 +51,6 @@ public class User : BaseEntity
     public void Deactivate() { IsActive = false; MarkAsUpdated(); }
     public void Activate() { IsActive = true; MarkAsUpdated(); }
 
-    public bool CanManageUsers() => Role == UserRole.Admin;
+    /// <summary>Owner y Admin gestionan usuarios; Operador no.</summary>
+    public bool CanManageUsers() => Role is UserRole.Owner or UserRole.Admin;
 }

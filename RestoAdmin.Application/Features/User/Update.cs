@@ -49,7 +49,8 @@ public class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand>
     public async Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         var currentUserId = _currentUserService.UserId;
-        var isAdmin = _currentUserService.Role == "Admin";
+        // Owner (dueño del restaurante) y Admin pueden gestionar usuarios.
+        var isAdmin = _currentUserService.Role is "Admin" or "Owner";
 
         // Solo admin o el propio usuario pueden editar (excepto cambiar rol y activación, solo admin)
         if (!isAdmin && currentUserId != request.Id)

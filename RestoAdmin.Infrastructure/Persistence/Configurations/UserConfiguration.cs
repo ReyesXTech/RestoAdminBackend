@@ -17,8 +17,10 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(200);
 
-        // Índice único para garantizar que FullName sea único (usado como login)
-        builder.HasIndex(u => u.FullName)
+        // FullName era único GLOBAL y se usaba como login. En un SaaS cada
+        // restaurante tendrá su propio "admin", así que la unicidad pasa a ser
+        // POR TENANT. (El login entre tenants se resuelve aparte; ver bitácora H8.)
+        builder.HasIndex(u => new { u.TenantId, u.FullName })
             .IsUnique();
 
         builder.OwnsOne(u => u.Phone, phone =>
@@ -40,7 +42,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.IsActive)
             .HasDefaultValue(true);
 
-        // Índice compuesto para búsqueda rápida en login
-        builder.HasIndex(u => new { u.FullName, u.IsActive });
+        // Índice compuesto para búsqueda rápida en login (siempre dentro de un tenant)
+        builder.HasIndex(u => new { u.TenantId, u.FullName, u.IsActive });
     }
 }

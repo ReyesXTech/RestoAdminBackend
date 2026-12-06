@@ -36,6 +36,17 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.FullName == fullName && u.IsActive, ct);
     }
 
+    public async Task<User?> GetByCredentialsAsync(string fullName, Guid tenantId, CancellationToken ct = default)
+    {
+        // IgnoreQueryFilters a propósito: el login ocurre ANTES de saber el tenant.
+        // El filtro por tenant lo ponemos aquí a mano, explícito, para que se lea
+        // que no nos estamos saltando el aislamiento: lo estamos aplicando a mano.
+        return await _context.Users
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.TenantId == tenantId && u.FullName == fullName && u.IsActive, ct);
+    }
+
     public async Task<Guid> CreateAsync(User user, CancellationToken ct = default)
     {
         await _context.Users.AddAsync(user, ct);
@@ -51,7 +62,9 @@ public class UserRepository : IUserRepository
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var user = await _context.Users.FindAsync([id], ct);
+        // Se busca con una consulta filtrada (no FindAsync): FindAsync va por PK y
+        // no queremos que un id de otro restaurante pueda llegar a borrarse.
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user != null)
         {
             _context.Users.Remove(user);

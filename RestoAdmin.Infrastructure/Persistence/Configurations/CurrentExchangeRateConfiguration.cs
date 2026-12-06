@@ -12,11 +12,9 @@ public class CurrentExchangeRateConfiguration : IEntityTypeConfiguration<Current
 
         builder.HasKey(r => r.Id);
 
-        // 🔒 Singleton lógico: forzar un solo registro con Id fijo
-        builder.Property(r => r.Id)
-            .HasDefaultValue(Guid.Parse("00000000-0000-0000-0000-000000000001"));
-
-        builder.HasIndex(r => r.Id).IsUnique();
+        // Antes: Id fijo "000...001" y singleton global.
+        // Ahora: una fila por restaurante, garantizada por este índice único.
+        builder.HasIndex(r => r.TenantId).IsUnique();
 
         // Mapear ValueObject ExchangeRate como owned type
         builder.OwnsOne(r => r.Rates, rates =>

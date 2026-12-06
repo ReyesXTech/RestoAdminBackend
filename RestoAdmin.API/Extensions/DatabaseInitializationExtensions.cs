@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Features.User;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Infrastructure.Persistence;
@@ -20,12 +22,32 @@ public static class DatabaseInitializationExtensions
         var dbContext = services.GetRequiredService<ApplicationDbContext>();
         var mediator = services.GetRequiredService<ISender>();
         var configuration = services.GetRequiredService<IConfiguration>();
+        var tenantRepository = services.GetRequiredService<ITenantRepository>();
+        var tenantScope = services.GetRequiredService<ITenantScope>();
 
         // Apply pending migrations on startup.
         await dbContext.Database.MigrateAsync();
 
-        // Create the initial admin user only when the table is empty.
-        if (await dbContext.Users.AnyAsync())
+        // ── Operación de sistema: fijamos el tenant "ReiSushi" ────────────────
+        // Sin esto, el interceptor de sellado rechazaría el INSERT del admin
+        // (no hay JWT ni cabecera en el arranque) y el filtro global escondería
+        // al usuario existente.
+        var defaultTenant = await tenantRepository.GetByIdAsync(DefaultTenant.Id)
+                            ?? await tenantRepository.GetBySlugAsync(DefaultTenant.Slug);
+
+        if (defaultTenant is null)
+        {
+            Console.WriteLine(
+                "No se encontró el tenant inicial (rei-sushi). " +
+                "Revisá que la migración de Fase 1 se haya aplicado.");
+            return;
+        }
+
+        tenantScope.Begin(defaultTenant.Id, defaultTenant.Slug);
+
+        // IgnoreQueryFilters: el seed mira la tabla completa (todos los tenants),
+        // no solo los usuarios del tenant recién fijado.
+        if (await dbContext.Users.IgnoreQueryFilters().AnyAsync())
         {
             return;
         }
@@ -43,7 +65,7 @@ public static class DatabaseInitializationExtensions
         try
         {
             await mediator.Send(command);
-            Console.WriteLine("Initial admin user created.");
+            Console.WriteLine($"Initial admin user created for tenant '{defaultTenant.Slug}'.");
         }
         catch (Exception ex)
         {

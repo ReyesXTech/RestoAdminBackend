@@ -19,13 +19,19 @@ public class JwtService : IJwtService
         _signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.SecretKey));
     }
 
-    public string GenerateToken(Guid userId, string fullName, string role)
+    public const string TenantIdClaim = "tenant_id";
+
+    public string GenerateToken(Guid userId, string fullName, string role, Guid tenantId)
     {
+        if (tenantId == Guid.Empty)
+            throw new ArgumentException("Un token sin tenant rompería el aislamiento.", nameof(tenantId));
+
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Name, fullName),
             new Claim(ClaimTypes.Role, role),
+            new Claim(TenantIdClaim, tenantId.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new Claim(JwtRegisteredClaimNames.Iat, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString())
         };

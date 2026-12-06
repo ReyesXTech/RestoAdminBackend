@@ -1,11 +1,13 @@
-﻿using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class Product : BaseEntity
+public class Product : BaseEntity, ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public string Name { get; private set; }
     public string Description { get; private set; }
     public string? ImageUrl { get; private set; }

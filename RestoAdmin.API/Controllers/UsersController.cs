@@ -5,7 +5,7 @@ using RestoAdmin.Application.Features.User;
 
 namespace RestoAdmin.API.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,Owner")]
 public class UsersController : ApiControllerBase
 {
     [HttpPost]

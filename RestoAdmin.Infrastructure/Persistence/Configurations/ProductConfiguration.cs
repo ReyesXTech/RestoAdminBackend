@@ -51,9 +51,11 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.IsActive)
             .HasDefaultValue(true);
 
-        // Índices para búsquedas frecuentes
-        builder.HasIndex(p => p.Name).IsUnique();
-        builder.HasIndex(p => p.Category);
-        builder.HasIndex(p => p.IsActive);
+        // Índices para búsquedas frecuentes.
+        // El nombre era único GLOBAL: dos restaurantes no podían llamar "Pizza"
+        // a su pizza. Ahora es único POR RESTAURANTE.
+        builder.HasIndex(p => new { p.TenantId, p.Name }).IsUnique();
+        builder.HasIndex(p => new { p.TenantId, p.Category });
+        builder.HasIndex(p => new { p.TenantId, p.IsActive });
     }
 }
