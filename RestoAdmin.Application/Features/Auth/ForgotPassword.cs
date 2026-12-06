@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Email;
@@ -31,17 +32,20 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
     private readonly IPasswordResetTokenRepository _tokenRepository;
     private readonly IEmailService _emailService;
     private readonly FrontendSettings _frontend;
+    private readonly ILogger<ForgotPasswordCommandHandler> _logger;
 
     public ForgotPasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordResetTokenRepository tokenRepository,
         IEmailService emailService,
-        FrontendSettings frontend)
+        FrontendSettings frontend,
+        ILogger<ForgotPasswordCommandHandler> logger)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _emailService = emailService;
         _frontend = frontend;
+        _logger = logger;
     }
 
     public async Task Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
@@ -70,12 +74,21 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
 
         var link = $"{_frontend.BaseUrl.TrimEnd('/')}/reset-password?token={rawToken}";
 
-        await _emailService.SendAsync(
-            new EmailMessage(
-                user.Email,
-                "Restablece tu contraseña de RestoAdmin",
-                EmailTemplates.PasswordReset(user.FullName, link),
-                $"Restablece tu contraseña: {link}"),
-            cancellationToken);
+        try
+        {
+            await _emailService.SendAsync(
+                new EmailMessage(
+                    user.Email,
+                    "Restablece tu contraseña de RestoAdmin",
+                    EmailTemplates.PasswordReset(user.FullName, link),
+                    $"Restablece tu contraseña: {link}"),
+                cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // No propagamos: un fallo de envío no debe revelar si el email existe
+            // (500 sí/400 no sería un oráculo perfecto para enumerar clientes).
+            _logger.LogError(ex, "No se pudo enviar el correo de recuperación a {Email}", user.Email);
+        }
     }
 }
