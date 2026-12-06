@@ -27,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TokenBlacklist> TokenBlacklist => Set<TokenBlacklist>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantApiKey> TenantApiKeys => Set<TenantApiKey>();
+    public DbSet<WhatsAppInstance> WhatsAppInstances => Set<WhatsAppInstance>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
