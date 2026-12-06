@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore.Metadata;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Features.Auth;
@@ -18,10 +19,34 @@ public class AuthController : ApiControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<LoginResponse>> Login(LoginCommand command)
     {
         var result = await Mediator.Send(command);
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Solicita un enlace de recuperación. Responde siempre lo mismo (exista o no
+    /// el email) para no revelar qué clientes hay registrados.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordCommand command)
+    {
+        await Mediator.Send(command);
+        return Accepted(new { message = "Si el email existe, te hemos enviado un enlace para restablecer la contraseña." });
+    }
+
+    /// <summary>Consume el token del correo y cambia la contraseña.</summary>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordCommand command)
+    {
+        await Mediator.Send(command);
+        return NoContent();
     }
 
     [HttpPost("logout")]

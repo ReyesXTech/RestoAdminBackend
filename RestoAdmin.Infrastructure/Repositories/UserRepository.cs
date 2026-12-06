@@ -59,6 +59,13 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email == normalized, ct);
     }
 
+    public async Task<User?> GetByIdGlobalAsync(Guid id, CancellationToken ct = default)
+    {
+        return await _context.Users
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.Id == id, ct);
+    }
+
     public async Task<Guid> CreateAsync(User user, CancellationToken ct = default)
     {
         await _context.Users.AddAsync(user, ct);

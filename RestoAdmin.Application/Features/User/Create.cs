@@ -26,7 +26,11 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
             .NotEmpty().WithMessage("El email es requerido para poder iniciar sesión.")
             .MaximumLength(Domain.Entities.User.MaxEmailLength)
             .EmailAddress().WithMessage("El email no tiene un formato válido.");
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(6);
+        RuleFor(x => x.Password)
+            .NotEmpty()
+            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+            .Matches("[A-Za-z]").WithMessage("La contraseña debe incluir al menos una letra.")
+            .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.");
         RuleFor(x => x.Role).IsInEnum();
         RuleFor(x => x.Phone).MaximumLength(20);
     }

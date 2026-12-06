@@ -27,6 +27,12 @@ public interface IUserRepository
     /// </summary>
     Task<User?> GetByEmailAsync(string email, CancellationToken ct = default);
 
+    /// <summary>
+    /// Busca por Id sin filtro de tenant. Lo usa el flujo de recuperación de
+    /// contraseña, que ocurre antes de saber el restaurante.
+    /// </summary>
+    Task<User?> GetByIdGlobalAsync(Guid id, CancellationToken ct = default);
+
     Task<Guid> CreateAsync(User user, CancellationToken ct = default);
     Task UpdateAsync(User user, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);

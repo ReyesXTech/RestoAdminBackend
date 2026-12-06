@@ -8,6 +8,7 @@ using RestoAdmin.Infrastructure.Persistence;
 using RestoAdmin.Infrastructure.Persistence.Interceptors;
 using RestoAdmin.Infrastructure.Repositories;
 using RestoAdmin.Infrastructure.Services;
+using RestoAdmin.Infrastructure.Services.Email;
 
 namespace RestoAdmin.Infrastructure;
 
@@ -63,6 +64,17 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<ITokenBlacklistRepository, TokenBlacklistRepository>();
+        services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
+
+        // Email: SMTP real (Mailpit en desarrollo, Brevo/Resend en producción)
+        // o un no-op que solo registra en el log si no hay proveedor.
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        var emailProvider = configuration[$"{EmailOptions.SectionName}:Provider"] ?? "none";
+        if (string.Equals(emailProvider, "smtp", StringComparison.OrdinalIgnoreCase))
+            services.AddScoped<IEmailService, SmtpEmailService>();
+        else
+            services.AddScoped<IEmailService, NoopEmailService>();
+
         services.AddHostedService<TokenBlacklistCleanupService>();
         services.AddHostedService<IdempotencyKeyCleanupService>();
 
@@ -71,6 +83,13 @@ public static class DependencyInjection
 
         // Registrar configuración de JWT
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+
+        // URL pública del frontend (enlaces de correos). Singleton simple para no
+        // meter Microsoft.Extensions.Options en la capa de aplicación.
+        services.AddSingleton(new FrontendSettings
+        {
+            BaseUrl = configuration[$"{FrontendSettings.SectionName}:BaseUrl"] ?? "http://localhost:4200"
+        });
 
         return services;
     }
