@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantScope>(sp => sp.GetRequiredService<TenantContext>());
         services.AddScoped<TenantStampInterceptor>();
         services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<ITenantApiKeyRepository, TenantApiKeyRepository>();
 
         // Registrar DbContext con PostgreSQL
         services.AddDbContext<ApplicationDbContext>((sp, options) =>

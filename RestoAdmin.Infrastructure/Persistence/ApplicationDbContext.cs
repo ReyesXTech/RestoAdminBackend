@@ -26,6 +26,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<IdempotencyKey> IdempotencyKeys => Set<IdempotencyKey>();
     public DbSet<TokenBlacklist> TokenBlacklist => Set<TokenBlacklist>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<TenantApiKey> TenantApiKeys => Set<TenantApiKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
