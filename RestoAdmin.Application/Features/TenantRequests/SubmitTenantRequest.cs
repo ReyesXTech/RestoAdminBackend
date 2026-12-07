@@ -41,6 +41,7 @@ public class SubmitTenantRequestCommandHandler : IRequestHandler<SubmitTenantReq
     private readonly ITenantRequestRepository _requests;
     private readonly IEmailService _email;
     private readonly PlatformSettings _platform;
+    private readonly FrontendSettings _frontend;
     private readonly IRequestContext _requestContext;
     private readonly ILogger<SubmitTenantRequestCommandHandler> _logger;
 
@@ -48,12 +49,14 @@ public class SubmitTenantRequestCommandHandler : IRequestHandler<SubmitTenantReq
         ITenantRequestRepository requests,
         IEmailService email,
         PlatformSettings platform,
+        FrontendSettings frontend,
         IRequestContext requestContext,
         ILogger<SubmitTenantRequestCommandHandler> logger)
     {
         _requests = requests;
         _email = email;
         _platform = platform;
+        _frontend = frontend;
         _requestContext = requestContext;
         _logger = logger;
     }
@@ -84,7 +87,8 @@ public class SubmitTenantRequestCommandHandler : IRequestHandler<SubmitTenantReq
                             entity.Email,
                             entity.Phone,
                             entity.Message,
-                            _requestContext.IpAddress),
+                            _requestContext.IpAddress,
+                            $"{_frontend.BaseUrl.TrimEnd('/')}/solicitudes"),
                         $"Solicitud de {entity.RestaurantName} ({entity.Email}, {entity.Phone})"),
                     cancellationToken);
             }
