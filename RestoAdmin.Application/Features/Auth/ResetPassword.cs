@@ -61,6 +61,7 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand>
             ?? throw new ValidationException("El enlace no es válido o ha caducado. Solicita uno nuevo.");
 
         user.UpdatePassword(_passwordHasher.Hash(request.NewPassword));
+        user.ResetFailedLogins();
 
         token.MarkUsed();
         await _tokenRepository.InvalidateActiveForUserAsync(user.Id, cancellationToken);

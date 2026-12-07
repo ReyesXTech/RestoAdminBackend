@@ -31,6 +31,14 @@ public class User : BaseEntity, ITenantEntity
     public DateTime? LastLoginUtc { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    /// <summary>Intentos fallidos consecutivos (se reinicia al entrar bien).</summary>
+    public int AccessFailedCount { get; private set; }
+
+    /// <summary>Hasta cuándo está bloqueada la cuenta. Null = no bloqueada.</summary>
+    public DateTime? LockoutEndUtc { get; private set; }
+
+    public bool IsLockedOut => LockoutEndUtc is not null && LockoutEndUtc > DateTime.UtcNow;
+
     private User() { }
 
     public User(string fullName, UserRole role, string passwordHash, PhoneNumber phone, string? email = null)
@@ -91,7 +99,40 @@ public class User : BaseEntity, ITenantEntity
         MarkAsUpdated();
     }
 
-    public void RecordLogin() { LastLoginUtc = DateTime.UtcNow; MarkAsUpdated(); }
+    public void RecordLogin()
+    {
+        LastLoginUtc = DateTime.UtcNow;
+        AccessFailedCount = 0;
+        LockoutEndUtc = null;
+        MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// Suma un fallo y, al llegar al máximo, bloquea la cuenta temporalmente.
+    /// El contador se reinicia al bloquear para que un bloqueo no se encadene.
+    /// </summary>
+    public void RegisterFailedLogin(int maxAttempts, TimeSpan lockoutDuration)
+    {
+        AccessFailedCount++;
+
+        if (AccessFailedCount >= maxAttempts)
+        {
+            LockoutEndUtc = DateTime.UtcNow.Add(lockoutDuration);
+            AccessFailedCount = 0;
+        }
+
+        MarkAsUpdated();
+    }
+
+    public void ResetFailedLogins()
+    {
+        if (AccessFailedCount == 0 && LockoutEndUtc is null) return;
+
+        AccessFailedCount = 0;
+        LockoutEndUtc = null;
+        MarkAsUpdated();
+    }
+
     public void Deactivate() { IsActive = false; MarkAsUpdated(); }
     public void Activate() { IsActive = true; MarkAsUpdated(); }
 

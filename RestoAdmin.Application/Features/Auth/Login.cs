@@ -57,6 +57,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly JwtSettings _jwtSettings;
     private readonly PlatformSettings _platform;
+    private readonly SecuritySettings _security;
 
     public LoginCommandHandler(
         IUserRepository userRepository,
@@ -69,7 +70,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         ILogger<LoginCommandHandler> logger,
         IRefreshTokenRepository refreshTokens,
         JwtSettings jwtSettings,
-        PlatformSettings platform)
+        PlatformSettings platform,
+        SecuritySettings security)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
@@ -82,6 +84,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         _refreshTokens = refreshTokens;
         _jwtSettings = jwtSettings;
         _platform = platform;
+        _security = security;
     }
 
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -116,10 +119,23 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
             throw new ValidationException("Credenciales inválidas.");
         }
 
+        if (user.IsLockedOut)
+        {
+            await SafeAuditAsync(AuthAuditEvents.LoginFailed, false, user.TenantId, user.Email ?? identifier, user.Id, cancellationToken);
+            throw new ValidationException(
+                $"Demasiados intentos fallidos. Intenta de nuevo en {_security.LockoutMinutes} minutos.");
+        }
+
         bool passwordValid = _passwordHasher.Verify(request.Password, user.PasswordHash);
         if (!passwordValid)
         {
+            user.RegisterFailedLogin(
+                _security.MaxLoginAttempts,
+                TimeSpan.FromMinutes(_security.LockoutMinutes));
+
+            await _userRepository.UpdateAsync(user, cancellationToken);
             await SafeAuditAsync(AuthAuditEvents.LoginFailed, false, user.TenantId, user.Email ?? identifier, user.Id, cancellationToken);
+
             throw new ValidationException("Credenciales inválidas.");
         }
 

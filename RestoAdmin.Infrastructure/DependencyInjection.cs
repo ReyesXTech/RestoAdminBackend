@@ -109,6 +109,14 @@ public static class DependencyInjection
             OwnerEmail = configuration[$"{PlatformSettings.SectionName}:OwnerEmail"] ?? string.Empty
         });
 
+        // Política de bloqueo por intentos fallidos.
+        var security = configuration.GetSection(SecuritySettings.SectionName);
+        services.AddSingleton(new SecuritySettings
+        {
+            MaxLoginAttempts = int.TryParse(security["MaxLoginAttempts"], out var maxAttempts) ? maxAttempts : 5,
+            LockoutMinutes = int.TryParse(security["LockoutMinutes"], out var lockoutMinutes) ? lockoutMinutes : 15
+        });
+
         // URL pública del frontend (enlaces de correos). Singleton simple para no
         // meter Microsoft.Extensions.Options en la capa de aplicación.
         services.AddSingleton(new FrontendSettings
