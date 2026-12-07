@@ -155,6 +155,10 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Property<DateTime>("DesiredDeliveryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("InternalNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateTime?>("ReadyAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -208,6 +212,47 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.ToTable("OrderItems", (string)null);
                 });
 
+            modelBuilder.Entity("RestoAdmin.Domain.Entities.OrderStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FromStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("OrderId", "CreatedAtUtc");
+
+                    b.ToTable("OrderStatusHistory", (string)null);
+                });
+
             modelBuilder.Entity("RestoAdmin.Domain.Entities.PasswordResetToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -251,6 +296,10 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Allergens")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -281,6 +330,10 @@ namespace RestoAdmin.Infrastructure.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Tags")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -365,6 +418,9 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Property<DateTime?>("CurrentPeriodEndUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("DeliveryEstimateMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<string>("LimitsJson")
                         .HasColumnType("text");
 
@@ -372,6 +428,10 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PaymentInstructions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("PlanCode")
                         .IsRequired()
@@ -976,6 +1036,15 @@ namespace RestoAdmin.Infrastructure.Migrations
                         });
 
                     b.Navigation("UnitPrice")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("RestoAdmin.Domain.Entities.OrderStatusHistory", b =>
+                {
+                    b.HasOne("RestoAdmin.Domain.Entities.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

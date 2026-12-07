@@ -26,6 +26,12 @@ public interface IOrderRepository
         DateTime endUtc,
         OrderStatus status,
         CancellationToken ct = default);
+
+    /// <summary>Pedidos con sus ítems en un rango (para analítica).</summary>
+    Task<List<Order>> GetForPeriodAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken ct = default);
 }
 
 public record OrderListItemDto

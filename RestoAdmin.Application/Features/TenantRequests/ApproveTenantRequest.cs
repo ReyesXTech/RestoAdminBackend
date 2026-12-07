@@ -9,6 +9,7 @@ using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Common.Security;
 using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Enums;
+using TenantEntity = RestoAdmin.Domain.Entities.Tenant;
 
 namespace RestoAdmin.Application.Features.TenantRequests;
 
@@ -65,7 +66,7 @@ public class ApproveTenantRequestCommandHandler : IRequestHandler<ApproveTenantR
             throw new ValidationException("La solicitud ya fue revisada.");
 
         var slug = await BuildUniqueSlugAsync(tenantRequest.RestaurantName, cancellationToken);
-        var tenant = new Tenant(tenantRequest.RestaurantName, slug);
+        var tenant = new TenantEntity(tenantRequest.RestaurantName, slug);
 
         // AddAsync guarda: a partir de aquí el tenant existe y tiene Id.
         await _tenants.AddAsync(tenant, cancellationToken);
@@ -109,7 +110,7 @@ public class ApproveTenantRequestCommandHandler : IRequestHandler<ApproveTenantR
 
     private async Task<string> BuildUniqueSlugAsync(string restaurantName, CancellationToken ct)
     {
-        var baseSlug = Tenant.NormalizeSlug(restaurantName);
+        var baseSlug = TenantEntity.NormalizeSlug(restaurantName);
         var candidate = baseSlug;
 
         for (var suffix = 2; suffix <= 100; suffix++)

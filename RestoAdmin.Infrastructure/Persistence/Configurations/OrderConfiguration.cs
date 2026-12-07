@@ -20,6 +20,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.Property(o => o.InternalNote)
+            .HasMaxLength(500);
+
         // Mapear ValueObject Address como owned type
         builder.OwnsOne(o => o.DeliveryAddress, address =>
         {

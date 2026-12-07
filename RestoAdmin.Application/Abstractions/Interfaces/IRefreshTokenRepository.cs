@@ -11,5 +11,9 @@ public interface IRefreshTokenRepository
 
     Task RevokeAllForUserAsync(Guid userId, CancellationToken ct = default);
 
+    Task<IReadOnlyList<RefreshToken>> GetActiveForUserAsync(Guid userId, CancellationToken ct = default);
+
+    Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
     Task SaveChangesAsync(CancellationToken ct = default);
 }

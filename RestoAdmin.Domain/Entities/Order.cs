@@ -30,6 +30,9 @@ public class Order : BaseEntity, ITenantEntity
 
     public string? CancelReason { get; private set; }
 
+    /// <summary>Nota interna del equipo (no la ve el cliente).</summary>
+    public string? InternalNote { get; private set; }
+
     public OrderStatus Status { get; private set; } = OrderStatus.Pendiente;
 
     private Order() { } // EF Core
@@ -129,8 +132,7 @@ public class Order : BaseEntity, ITenantEntity
         }
     }
 
-    public void Cancel(string? reason, DateTime utcNow)
-    {
+    public void Cancel(string? reason, DateTime utcNow)    {
         if (Status == OrderStatus.Cancelado)
             throw new DomainException("El pedido ya está cancelado.");
         if (Status == OrderStatus.Listo)
@@ -142,6 +144,16 @@ public class Order : BaseEntity, ITenantEntity
         MarkAsUpdated();
     }
 
+
+    public void SetInternalNote(string? note)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is { Length: > 500 })
+            throw new DomainValidationException(nameof(note), "La nota no puede exceder 500 caracteres.");
+
+        InternalNote = trimmed;
+        MarkAsUpdated();
+    }
 
     public void UpdateDesiredDeliveryTime(DateTime newTimeUtc)
     {

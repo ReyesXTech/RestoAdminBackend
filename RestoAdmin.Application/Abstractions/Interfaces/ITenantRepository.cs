@@ -24,4 +24,6 @@ public interface ITenantRepository
     Task<bool> SlugExistsAsync(string slug, CancellationToken ct = default);
 
     Task AddAsync(Tenant tenant, CancellationToken ct = default);
+
+    Task UpdateAsync(Tenant tenant, CancellationToken ct = default);
 }

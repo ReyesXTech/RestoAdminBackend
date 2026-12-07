@@ -49,6 +49,9 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasMaxLength(3)
             .HasDefaultValue("CUP");
 
+        builder.Property(t => t.PaymentInstructions)
+            .HasMaxLength(1000);
+
         // Texto libre: los límites cambian sin migrar el esquema.
         builder.Property(t => t.LimitsJson).HasColumnType("text");
 

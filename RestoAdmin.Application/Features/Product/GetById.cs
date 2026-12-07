@@ -16,7 +16,9 @@ public record ProductResponse(
     Currency PriceCurrency,
     ProductCategory Category,
     string? ImageUrl,
-    bool IsActive
+    bool IsActive,
+    string? Tags,
+    string? Allergens
 );
 
 public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, ProductResponse>
@@ -43,7 +45,9 @@ public class GetProductByIdQueryHandler : IRequestHandler<GetProductByIdQuery, P
             product.Price.Currency,
             product.Category,
             product.ImageUrl,
-            product.IsActive
+            product.IsActive,
+            product.Tags,
+            product.Allergens
         );
     }
 }

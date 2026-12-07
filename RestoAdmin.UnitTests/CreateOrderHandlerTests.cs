@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Moq;
 using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Exceptions;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Features.Order;
@@ -17,6 +18,8 @@ public class CreateOrderHandlerTests
     private readonly Mock<ICustomerRepository> _customerRepoMock;
     private readonly Mock<IProductRepository> _productRepoMock;
     private readonly Mock<IDateTimeProvider> _dateTimeProviderMock;
+    private readonly Mock<IOrderStatusHistoryRepository> _historyMock;
+    private readonly Mock<ICurrentUserService> _currentUserMock;
     private readonly CreateOrderCommandHandler _handler;
 
     // Hora local de Cuba para pruebas (22/04/2026 14:00 local)
@@ -32,11 +35,17 @@ public class CreateOrderHandlerTests
         _customerRepoMock = new Mock<ICustomerRepository>();
         _productRepoMock = new Mock<IProductRepository>();
         _dateTimeProviderMock = new Mock<IDateTimeProvider>();
+        _historyMock = new Mock<IOrderStatusHistoryRepository>();
+        _historyMock.Setup(x => x.AddAsync(It.IsAny<OrderStatusHistory>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _currentUserMock = new Mock<ICurrentUserService>();
         _handler = new CreateOrderCommandHandler(
             _orderRepoMock.Object,
             _customerRepoMock.Object,
             _productRepoMock.Object,
-            _dateTimeProviderMock.Object);
+            _dateTimeProviderMock.Object,
+            _historyMock.Object,
+            _currentUserMock.Object);
     }
 
     [Fact]

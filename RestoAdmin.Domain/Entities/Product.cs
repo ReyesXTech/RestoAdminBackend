@@ -16,6 +16,12 @@ public class Product : BaseEntity, ITenantEntity
     public ProductCategory Category { get; private set; }
     public bool IsActive { get; private set; }
 
+    /// <summary>Etiquetas libres: "picante, vegano, nuevo".</summary>
+    public string? Tags { get; private set; }
+
+    /// <summary>Alérgenos declarados: "gluten, lactosa, frutos secos".</summary>
+    public string? Allergens { get; private set; }
+
     private Product() { }
 
     public Product(string name, string description, string detailedDescription, Money price, ProductCategory category)
@@ -44,6 +50,21 @@ public class Product : BaseEntity, ITenantEntity
     public void UpdateImage(string? imageUrl)
     {
         ImageUrl = imageUrl;
+        MarkAsUpdated();
+    }
+
+    public void UpdateTags(string? tags, string? allergens)
+    {
+        var newTags = string.IsNullOrWhiteSpace(tags) ? null : tags.Trim();
+        var newAllergens = string.IsNullOrWhiteSpace(allergens) ? null : allergens.Trim();
+
+        if (newTags is { Length: > 200 })
+            throw new DomainValidationException(nameof(tags), "Las etiquetas no pueden exceder 200 caracteres.");
+        if (newAllergens is { Length: > 300 })
+            throw new DomainValidationException(nameof(allergens), "Los alérgenos no pueden exceder 300 caracteres.");
+
+        Tags = newTags;
+        Allergens = newAllergens;
         MarkAsUpdated();
     }
 

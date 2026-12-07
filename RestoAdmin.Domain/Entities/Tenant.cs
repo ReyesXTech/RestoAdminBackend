@@ -38,6 +38,12 @@ public class Tenant : BaseEntity
     public string Currency { get; private set; } = "CUP";
     public WhatsAppMode WhatsAppMode { get; private set; } = WhatsAppMode.Qr;
 
+    /// <summary>Instrucciones de pago que el bot da al cliente (transferencia, efectivo...).</summary>
+    public string? PaymentInstructions { get; private set; }
+
+    /// <summary>Rango de entrega prometido, en minutos (ej. 45).</summary>
+    public int? DeliveryEstimateMinutes { get; private set; }
+
     /// <summary>
     /// Límites del plan en JSON (conversaciones/mes, usuarios, sucursales).
     /// Se guarda como texto para no migrar el esquema cada vez que cambia un límite.
@@ -108,6 +114,20 @@ public class Tenant : BaseEntity
     public void SetWhatsAppMode(WhatsAppMode mode)
     {
         WhatsAppMode = mode;
+        MarkAsUpdated();
+    }
+
+    public void UpdateCheckoutSettings(string? paymentInstructions, int? deliveryEstimateMinutes)
+    {
+        var instructions = string.IsNullOrWhiteSpace(paymentInstructions) ? null : paymentInstructions.Trim();
+        if (instructions is { Length: > 1000 })
+            throw new DomainValidationException(nameof(paymentInstructions), "Las instrucciones de pago no pueden exceder 1000 caracteres.");
+
+        if (deliveryEstimateMinutes is < 0 or > 240)
+            throw new DomainValidationException(nameof(deliveryEstimateMinutes), "El tiempo de entrega debe estar entre 0 y 240 minutos.");
+
+        PaymentInstructions = instructions;
+        DeliveryEstimateMinutes = deliveryEstimateMinutes;
         MarkAsUpdated();
     }
 

@@ -16,7 +16,9 @@ public record UpdateProductCommand(
     Currency PriceCurrency,
     ProductCategory Category,
     string? ImageUrl,
-    bool? IsActive
+    bool? IsActive,
+    string? Tags = null,
+    string? Allergens = null
 ) : IRequest;
 
 public class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
@@ -31,6 +33,8 @@ public class UpdateProductCommandValidator : AbstractValidator<UpdateProductComm
         RuleFor(x => x.PriceCurrency).IsInEnum();
         RuleFor(x => x.Category).IsInEnum();
         RuleFor(x => x.ImageUrl).MaximumLength(500);
+        RuleFor(x => x.Tags).MaximumLength(200);
+        RuleFor(x => x.Allergens).MaximumLength(300);
     }
 }
 
@@ -61,6 +65,8 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand>
 
         if (!string.IsNullOrWhiteSpace(request.ImageUrl))
             product.UpdateImage(request.ImageUrl);
+
+        product.UpdateTags(request.Tags, request.Allergens);
 
         if (request.IsActive.HasValue)
         {

@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using RestoAdmin.API.Auth;
 using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Common.Security;
 using RestoAdmin.Application.Features.Auth;
+using System.Security.Claims;
 
 namespace RestoAdmin.API.Controllers;
 
@@ -56,6 +58,59 @@ public class AuthController : ApiControllerBase
     {
         var me = await Mediator.Send(new GetMeQuery());
         return Ok(me);
+    }
+
+    /// <summary>Sesiones activas del usuario (refresh tokens), sin exponer el hash.</summary>
+    [HttpGet("sessions")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> GetSessions()
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null) return Unauthorized();
+
+        var repo = HttpContext.RequestServices.GetRequiredService<IRefreshTokenRepository>();
+        var sessions = await repo.GetActiveForUserAsync(userId.Value);
+
+        var currentRaw = Request.Cookies[AuthCookies.Refresh];
+        var currentHash = string.IsNullOrWhiteSpace(currentRaw) ? null : SecureToken.Hash(currentRaw);
+
+        return Ok(sessions.Select(s => new
+        {
+            s.Id,
+            s.CreatedAtUtc,
+            s.ExpiresAtUtc,
+            s.CreatedByIp,
+            IsCurrent = currentHash is not null && s.TokenHash == currentHash
+        }));
+    }
+
+    /// <summary>Revoca una sesión propia (por ejemplo, un dispositivo perdido).</summary>
+    [HttpDelete("sessions/{id:guid}")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> RevokeSession(Guid id)
+    {
+        var userId = GetCurrentUserId();
+        if (userId is null) return Unauthorized();
+
+        var repo = HttpContext.RequestServices.GetRequiredService<IRefreshTokenRepository>();
+        var session = await repo.GetByIdAsync(id);
+
+        if (session is null || session.UserId != userId.Value)
+            return NotFound();
+
+        if (session.IsActive)
+        {
+            session.Revoke();
+            await repo.SaveChangesAsync();
+        }
+
+        return NoContent();
+    }
+
+    private Guid? GetCurrentUserId()
+    {
+        var raw = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(raw, out var id) ? id : null;
     }
 
     [HttpPost("logout")]

@@ -38,4 +38,17 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
     public async Task SaveChangesAsync(CancellationToken ct = default)
         => await _context.SaveChangesAsync(ct);
+
+    public async Task<IReadOnlyList<RefreshToken>> GetActiveForUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return await _context.RefreshTokens
+            .AsNoTracking()
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null && t.ExpiresAtUtc > now)
+            .OrderByDescending(t => t.CreatedAtUtc)
+            .ToListAsync(ct);
+    }
+
+    public async Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        => await _context.RefreshTokens.FirstOrDefaultAsync(t => t.Id == id, ct);
 }

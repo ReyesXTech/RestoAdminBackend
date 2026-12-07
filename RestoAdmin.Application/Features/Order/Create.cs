@@ -1,9 +1,11 @@
 using FluentValidation;
 using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Exceptions;
 using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 
@@ -61,17 +63,23 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
     private readonly ICustomerRepository _customerRepository;
     private readonly IProductRepository _productRepository;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IOrderStatusHistoryRepository _history;
+    private readonly ICurrentUserService _currentUser;
 
     public CreateOrderCommandHandler(
         IOrderRepository orderRepository,
         ICustomerRepository customerRepository,
         IProductRepository productRepository,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IOrderStatusHistoryRepository history,
+        ICurrentUserService currentUser)
     {
         _orderRepository = orderRepository;
         _customerRepository = customerRepository;
         _productRepository = productRepository;
         _dateTimeProvider = dateTimeProvider;
+        _history = history;
+        _currentUser = currentUser;
     }
 
     public async Task<Guid> Handle(CreateOrderCommand request, CancellationToken cancellationToken)
@@ -139,6 +147,17 @@ public class CreateOrderCommandHandler : IRequestHandler<CreateOrderCommand, Gui
             order.AddItem(orderItem);
         }
 
-        return await _orderRepository.CreateAsync(order, cancellationToken);
+        var orderId = await _orderRepository.CreateAsync(order, cancellationToken);
+
+        await _history.AddAsync(
+            new OrderStatusHistory(
+                order.Id,
+                OrderStatus.Pendiente,
+                OrderStatus.Pendiente,
+                "Pedido creado",
+                _currentUser.UserId),
+            cancellationToken);
+
+        return orderId;
     }
 }

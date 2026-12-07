@@ -55,6 +55,7 @@ public static class DependencyInjection
         // Registrar repositorios
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IOrderStatusHistoryRepository, OrderStatusHistoryRepository>();
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICurrentExchangeRateRepository, CurrentExchangeRateRepository>();

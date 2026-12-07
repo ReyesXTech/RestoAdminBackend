@@ -28,6 +28,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.ImageUrl)
             .HasMaxLength(500);
 
+        builder.Property(p => p.Tags)
+            .HasMaxLength(200);
+
+        builder.Property(p => p.Allergens)
+            .HasMaxLength(300);
+
         // Mapear ValueObject Money como columns propias
         builder.OwnsOne(p => p.Price, price =>
         {

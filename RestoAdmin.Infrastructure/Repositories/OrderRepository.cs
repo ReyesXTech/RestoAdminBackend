@@ -146,4 +146,13 @@ public class OrderRepository : IOrderRepository
                        && o.Status == status)
             .ToListAsync(ct);
     }
+
+    public async Task<List<Order>> GetForPeriodAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
+    {
+        return await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Items)
+            .Where(o => o.CreationAtUtc >= fromUtc && o.CreationAtUtc < toUtc)
+            .ToListAsync(ct);
+    }
 }

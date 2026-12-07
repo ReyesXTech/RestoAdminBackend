@@ -41,4 +41,10 @@ public class TenantRepository : ITenantRepository
         await _context.Tenants.AddAsync(tenant, ct);
         await _context.SaveChangesAsync(ct);
     }
+
+    public async Task UpdateAsync(Tenant tenant, CancellationToken ct = default)
+    {
+        _context.Tenants.Update(tenant);
+        await _context.SaveChangesAsync(ct);
+    }
 }

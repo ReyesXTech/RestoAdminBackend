@@ -14,7 +14,9 @@ public record CreateProductCommand(
     decimal PriceAmount,
     Currency PriceCurrency,
     ProductCategory Category,
-    string? ImageUrl
+    string? ImageUrl,
+    string? Tags = null,
+    string? Allergens = null
 ) : IRequest<Guid>;
 
 public class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
@@ -35,6 +37,8 @@ public class CreateProductCommandValidator : AbstractValidator<CreateProductComm
                          Uri.TryCreate(url, UriKind.RelativeOrAbsolute, out var uri) &&
                          (uri.IsAbsoluteUri || url.StartsWith("/")))
             .WithMessage("La URL de la imagen no es válida.");
+        RuleFor(x => x.Tags).MaximumLength(200);
+        RuleFor(x => x.Allergens).MaximumLength(300);
     }
 }
 
@@ -65,6 +69,8 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
 
         if (!string.IsNullOrWhiteSpace(request.ImageUrl))
             product.UpdateImage(request.ImageUrl);
+
+        product.UpdateTags(request.Tags, request.Allergens);
 
         return await _productRepository.CreateAsync(product, cancellationToken);
     }
