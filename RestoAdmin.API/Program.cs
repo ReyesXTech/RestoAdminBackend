@@ -22,7 +22,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowAngularApp",
         policy =>
         {
-            policy.WithOrigins("https://ReyesXTech.github.io", "http://localhost:4200") // URL de tu frontend
+            // Orígenes permitidos: el dashboard, la web de marketing en local y
+            // GitHub Pages. Al publicar el dominio real, añadirlo aquí.
+            policy.WithOrigins(
+                      "https://ReyesXTech.github.io",
+                      "http://localhost:4200",
+                      "http://localhost:8080")
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();

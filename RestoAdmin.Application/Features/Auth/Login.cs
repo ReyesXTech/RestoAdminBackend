@@ -29,7 +29,8 @@ public record LoginResponse(
     string AccessToken,
     DateTime AccessTokenExpiresAtUtc,
     string RefreshToken,
-    DateTime RefreshTokenExpiresAtUtc);
+    DateTime RefreshTokenExpiresAtUtc,
+    bool IsPlatformOwner);
 
 public class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
@@ -55,6 +56,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
     private readonly ILogger<LoginCommandHandler> _logger;
     private readonly IRefreshTokenRepository _refreshTokens;
     private readonly JwtSettings _jwtSettings;
+    private readonly PlatformSettings _platform;
 
     public LoginCommandHandler(
         IUserRepository userRepository,
@@ -66,7 +68,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         IRequestContext requestContext,
         ILogger<LoginCommandHandler> logger,
         IRefreshTokenRepository refreshTokens,
-        JwtSettings jwtSettings)
+        JwtSettings jwtSettings,
+        PlatformSettings platform)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
@@ -78,6 +81,7 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         _logger = logger;
         _refreshTokens = refreshTokens;
         _jwtSettings = jwtSettings;
+        _platform = platform;
     }
 
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -134,6 +138,9 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 
         await SafeAuditAsync(AuthAuditEvents.Login, true, tenantId, user.Email ?? identifier, user.Id, cancellationToken);
 
+        var isPlatformOwner = !string.IsNullOrWhiteSpace(user.Email)
+            && string.Equals(user.Email, _platform.OwnerEmail.Trim(), StringComparison.OrdinalIgnoreCase);
+
         return new LoginResponse(
             user.Id,
             user.FullName,
@@ -142,7 +149,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
             token,
             accessExpiresAt,
             rawRefresh,
-            refreshExpiresAt);
+            refreshExpiresAt,
+            isPlatformOwner);
     }
 
     /// <summary>

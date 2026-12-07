@@ -30,19 +30,22 @@ public class RefreshSessionCommandHandler : IRequestHandler<RefreshSessionComman
     private readonly IJwtService _jwtService;
     private readonly JwtSettings _jwtSettings;
     private readonly IRequestContext _requestContext;
+    private readonly PlatformSettings _platform;
 
     public RefreshSessionCommandHandler(
         IRefreshTokenRepository refreshTokens,
         IUserRepository userRepository,
         IJwtService jwtService,
         JwtSettings jwtSettings,
-        IRequestContext requestContext)
+        IRequestContext requestContext,
+        PlatformSettings platform)
     {
         _refreshTokens = refreshTokens;
         _userRepository = userRepository;
         _jwtService = jwtService;
         _jwtSettings = jwtSettings;
         _requestContext = requestContext;
+        _platform = platform;
     }
 
     public async Task<LoginResponse> Handle(RefreshSessionCommand request, CancellationToken cancellationToken)
@@ -78,6 +81,9 @@ public class RefreshSessionCommandHandler : IRequestHandler<RefreshSessionComman
         var accessToken = _jwtService.GenerateToken(user.Id, user.FullName, user.Role.ToString(), user.TenantId);
         var accessExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.ExpirationMinutes);
 
+        var isPlatformOwner = !string.IsNullOrWhiteSpace(user.Email)
+            && string.Equals(user.Email, _platform.OwnerEmail.Trim(), StringComparison.OrdinalIgnoreCase);
+
         return new LoginResponse(
             user.Id,
             user.FullName,
@@ -86,6 +92,7 @@ public class RefreshSessionCommandHandler : IRequestHandler<RefreshSessionComman
             accessToken,
             accessExpiresAt,
             rawRefresh,
-            refreshExpiresAt);
+            refreshExpiresAt,
+            isPlatformOwner);
     }
 }

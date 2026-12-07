@@ -36,4 +36,23 @@ public static class EmailTemplates
     Si no esperabas esta invitación, ignora este correo.
   </p>
 </div>";
+    public static string TenantRequestReceived(
+        string restaurant,
+        string contact,
+        string email,
+        string phone,
+        string? message,
+        string? ipAddress) => $@"
+<div style=""font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1f2937"">
+  <h2 style=""color:#111827"">Nueva solicitud de alta</h2>
+  <p style=""font-size:18px""><strong>{System.Net.WebUtility.HtmlEncode(restaurant)}</strong></p>
+  <table style=""width:100%;border-collapse:collapse;margin:18px 0"">
+    <tr><td style=""padding:6px 0;color:#6b7280"">Contacto</td><td style=""padding:6px 0"">{System.Net.WebUtility.HtmlEncode(contact)}</td></tr>
+    <tr><td style=""padding:6px 0;color:#6b7280"">Email</td><td style=""padding:6px 0"">{System.Net.WebUtility.HtmlEncode(email)}</td></tr>
+    <tr><td style=""padding:6px 0;color:#6b7280"">WhatsApp</td><td style=""padding:6px 0"">{System.Net.WebUtility.HtmlEncode(phone)}</td></tr>
+    {(string.IsNullOrWhiteSpace(message) ? "" : $"<tr><td style=\"padding:6px 0;color:#6b7280\">Mensaje</td><td style=\"padding:6px 0\">{System.Net.WebUtility.HtmlEncode(message)}</td></tr>")}
+    {(string.IsNullOrWhiteSpace(ipAddress) ? "" : $"<tr><td style=\"padding:6px 0;color:#6b7280\">IP</td><td style=\"padding:6px 0\">{System.Net.WebUtility.HtmlEncode(ipAddress)}</td></tr>")}
+  </table>
+  <p>Revísala y apruébala desde el panel (Solicitudes).</p>
+</div>";
 }

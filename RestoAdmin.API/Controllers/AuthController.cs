@@ -23,7 +23,7 @@ public class AuthController : ApiControllerBase
         var result = await Mediator.Send(command);
         AuthCookies.Set(Response, result, Request.IsHttps);
 
-        return Ok(new { result.UserId, result.FullName, result.Role, result.Email });
+        return Ok(new { result.UserId, result.FullName, result.Role, result.Email, result.IsPlatformOwner });
     }
 
     /// <summary>Renueva la sesión con el refresh token rotativo.</summary>
@@ -40,7 +40,7 @@ public class AuthController : ApiControllerBase
         {
             var result = await Mediator.Send(new RefreshSessionCommand(raw));
             AuthCookies.Set(Response, result, Request.IsHttps);
-            return Ok(new { result.UserId, result.FullName, result.Role, result.Email });
+            return Ok(new { result.UserId, result.FullName, result.Role, result.Email, result.IsPlatformOwner });
         }
         catch (ValidationException)
         {

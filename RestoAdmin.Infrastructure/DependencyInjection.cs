@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Models;
+using RestoAdmin.Application.Common.Security;
 using RestoAdmin.Infrastructure.Persistence;
 using RestoAdmin.Infrastructure.Persistence.Interceptors;
 using RestoAdmin.Infrastructure.Repositories;
@@ -68,7 +69,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantInvitationRepository, TenantInvitationRepository>();
         services.AddScoped<IAuthAuditLogRepository, AuthAuditLogRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ITenantRequestRepository, TenantRequestRepository>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
+        services.AddScoped<PlatformOwnerGuard>();
 
         // Email: SMTP real (Mailpit en desarrollo, Brevo/Resend en producción)
         // o un no-op que solo registra en el log si no hay proveedor.
@@ -98,6 +101,12 @@ public static class DependencyInjection
             Audience = jwtSection["Audience"] ?? "RestoAdminClients",
             ExpirationMinutes = int.TryParse(jwtSection["ExpirationMinutes"], out var minutes) ? minutes : 60,
             RefreshTokenExpirationDays = int.TryParse(jwtSection["RefreshTokenExpirationDays"], out var days) ? days : 7
+        });
+
+        // Dueño de la plataforma (recibe y aprueba solicitudes de alta).
+        services.AddSingleton(new PlatformSettings
+        {
+            OwnerEmail = configuration[$"{PlatformSettings.SectionName}:OwnerEmail"] ?? string.Empty
         });
 
         // URL pública del frontend (enlaces de correos). Singleton simple para no

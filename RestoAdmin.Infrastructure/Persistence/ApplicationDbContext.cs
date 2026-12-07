@@ -32,6 +32,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
     public DbSet<AuthAuditLog> AuthAuditLogs => Set<AuthAuditLog>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<TenantRequest> TenantRequests => Set<TenantRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
