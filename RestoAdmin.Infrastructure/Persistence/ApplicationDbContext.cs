@@ -29,6 +29,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TenantApiKey> TenantApiKeys => Set<TenantApiKey>();
     public DbSet<WhatsAppInstance> WhatsAppInstances => Set<WhatsAppInstance>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

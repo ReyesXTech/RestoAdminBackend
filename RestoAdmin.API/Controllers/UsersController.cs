@@ -16,6 +16,18 @@ public class UsersController : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { id = userId }, userId);
     }
 
+    /// <summary>
+    /// Invita a una persona: se crea una invitación y se le envía un correo.
+    /// La cuenta NO se crea hasta que ella ponga su propia contraseña.
+    /// </summary>
+    [HttpPost("invitations")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult> Invite(CreateInvitationCommand command)
+    {
+        var invitationId = await Mediator.Send(command);
+        return Ok(new { invitationId });
+    }
+
     [HttpGet]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public async Task<ActionResult<List<UserResponse>>> GetAll()

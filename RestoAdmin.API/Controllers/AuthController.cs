@@ -49,6 +49,16 @@ public class AuthController : ApiControllerBase
         return NoContent();
     }
 
+    /// <summary>Acepta una invitación y crea la cuenta con la contraseña elegida.</summary>
+    [HttpPost("accept-invitation")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> AcceptInvitation(AcceptInvitationCommand command)
+    {
+        await Mediator.Send(command);
+        return NoContent();
+    }
+
     [HttpPost("logout")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // Requiere JWT válido (aunque esté a punto de ser revocado)
     public async Task<IActionResult> Logout()
