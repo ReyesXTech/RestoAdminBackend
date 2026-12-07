@@ -1,8 +1,10 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Security;
+using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Application.Features.Auth;
@@ -27,15 +29,24 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand>
     private readonly IUserRepository _userRepository;
     private readonly IPasswordResetTokenRepository _tokenRepository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IAuthAuditLogRepository _audit;
+    private readonly IRequestContext _requestContext;
+    private readonly ILogger<ResetPasswordCommandHandler> _logger;
 
     public ResetPasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordResetTokenRepository tokenRepository,
-        IPasswordHasher passwordHasher)
+        IPasswordHasher passwordHasher,
+        IAuthAuditLogRepository audit,
+        IRequestContext requestContext,
+        ILogger<ResetPasswordCommandHandler> logger)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _passwordHasher = passwordHasher;
+        _audit = audit;
+        _requestContext = requestContext;
+        _logger = logger;
     }
 
     public async Task Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
@@ -54,5 +65,22 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand>
         token.MarkUsed();
         await _tokenRepository.InvalidateActiveForUserAsync(user.Id, cancellationToken);
         await _userRepository.UpdateAsync(user, cancellationToken);
+
+        await SafeAuditAsync(user.Email, user.TenantId, user.Id, cancellationToken);
+    }
+
+    private async Task SafeAuditAsync(string? email, Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        try
+        {
+            await _audit.AddAsync(
+                new AuthAuditLog(AuthAuditEvents.PasswordReset, true, tenantId, email, userId,
+                    _requestContext.IpAddress, _requestContext.UserAgent),
+                ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo registrar la auditoría de {Event}", AuthAuditEvents.PasswordReset);
+        }
     }
 }

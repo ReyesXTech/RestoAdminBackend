@@ -30,6 +30,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<WhatsAppInstance> WhatsAppInstances => Set<WhatsAppInstance>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
+    public DbSet<AuthAuditLog> AuthAuditLogs => Set<AuthAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

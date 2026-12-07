@@ -66,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<ITokenBlacklistRepository, TokenBlacklistRepository>();
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<ITenantInvitationRepository, TenantInvitationRepository>();
+        services.AddScoped<IAuthAuditLogRepository, AuthAuditLogRepository>();
+        services.AddScoped<IRequestContext, HttpRequestContext>();
 
         // Email: SMTP real (Mailpit en desarrollo, Brevo/Resend en producción)
         // o un no-op que solo registra en el log si no hay proveedor.

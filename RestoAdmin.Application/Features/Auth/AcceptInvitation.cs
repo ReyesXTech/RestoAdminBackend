@@ -1,5 +1,6 @@
 using FluentValidation;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Application.Common.Security;
@@ -36,17 +37,26 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly IUserRepository _userRepository;
     private readonly ITenantScope _tenantScope;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly IAuthAuditLogRepository _audit;
+    private readonly IRequestContext _requestContext;
+    private readonly ILogger<AcceptInvitationCommandHandler> _logger;
 
     public AcceptInvitationCommandHandler(
         ITenantInvitationRepository invitationRepository,
         IUserRepository userRepository,
         ITenantScope tenantScope,
-        IPasswordHasher passwordHasher)
+        IPasswordHasher passwordHasher,
+        IAuthAuditLogRepository audit,
+        IRequestContext requestContext,
+        ILogger<AcceptInvitationCommandHandler> logger)
     {
         _invitationRepository = invitationRepository;
         _userRepository = userRepository;
         _tenantScope = tenantScope;
         _passwordHasher = passwordHasher;
+        _audit = audit;
+        _requestContext = requestContext;
+        _logger = logger;
     }
 
     public async Task Handle(AcceptInvitationCommand request, CancellationToken cancellationToken)
@@ -85,5 +95,22 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
 
         invitation.MarkAccepted();
         await _invitationRepository.SaveChangesAsync(cancellationToken);
+
+        await SafeAuditAsync(invitation.Email, invitation.TenantId, user.Id, cancellationToken);
+    }
+
+    private async Task SafeAuditAsync(string email, Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        try
+        {
+            await _audit.AddAsync(
+                new AuthAuditLog(AuthAuditEvents.InvitationAccepted, true, tenantId, email, userId,
+                    _requestContext.IpAddress, _requestContext.UserAgent),
+                ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo registrar la auditoría de {Event}", AuthAuditEvents.InvitationAccepted);
+        }
     }
 }

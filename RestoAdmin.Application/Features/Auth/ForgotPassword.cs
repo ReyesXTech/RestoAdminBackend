@@ -33,19 +33,25 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
     private readonly IEmailService _emailService;
     private readonly FrontendSettings _frontend;
     private readonly ILogger<ForgotPasswordCommandHandler> _logger;
+    private readonly IAuthAuditLogRepository _audit;
+    private readonly IRequestContext _requestContext;
 
     public ForgotPasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordResetTokenRepository tokenRepository,
         IEmailService emailService,
         FrontendSettings frontend,
-        ILogger<ForgotPasswordCommandHandler> logger)
+        ILogger<ForgotPasswordCommandHandler> logger,
+        IAuthAuditLogRepository audit,
+        IRequestContext requestContext)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _emailService = emailService;
         _frontend = frontend;
         _logger = logger;
+        _audit = audit;
+        _requestContext = requestContext;
     }
 
     public async Task Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
@@ -62,7 +68,12 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
         }
 
         if (user is null || !user.IsActive || string.IsNullOrEmpty(user.Email))
+        {
+            await SafeAuditAsync(false, user?.TenantId, request.Email, user?.Id, cancellationToken);
             return;
+        }
+
+        await SafeAuditAsync(true, user.TenantId, user.Email, user.Id, cancellationToken);
 
         // Un token nuevo invalida los anteriores: si pides el correo dos veces,
         // solo el último enlace funciona.
@@ -89,6 +100,21 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
             // No propagamos: un fallo de envío no debe revelar si el email existe
             // (500 sí/400 no sería un oráculo perfecto para enumerar clientes).
             _logger.LogError(ex, "No se pudo enviar el correo de recuperación a {Email}", user.Email);
+        }
+    }
+
+    private async Task SafeAuditAsync(bool success, Guid? tenantId, string? email, Guid? userId, CancellationToken ct)
+    {
+        try
+        {
+            await _audit.AddAsync(
+                new AuthAuditLog(AuthAuditEvents.ForgotPassword, success, tenantId, email, userId,
+                    _requestContext.IpAddress, _requestContext.UserAgent),
+                ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo registrar la auditoría de {Event}", AuthAuditEvents.ForgotPassword);
         }
     }
 }
