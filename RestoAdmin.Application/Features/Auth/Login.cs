@@ -3,6 +3,8 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
+using RestoAdmin.Application.Common.Models;
+using RestoAdmin.Application.Common.Security;
 using RestoAdmin.Domain.Entities;
 using RestoAdmin.Domain.Exceptions;
 
@@ -19,7 +21,15 @@ namespace RestoAdmin.Application.Features.Auth;
 /// </summary>
 public record LoginCommand(string Identifier, string Password) : IRequest<LoginResponse>, ISensitiveRequest;
 
-public record LoginResponse(Guid UserId, string FullName, string Role, string Token);
+public record LoginResponse(
+    Guid UserId,
+    string FullName,
+    string Role,
+    string? Email,
+    string AccessToken,
+    DateTime AccessTokenExpiresAtUtc,
+    string RefreshToken,
+    DateTime RefreshTokenExpiresAtUtc);
 
 public class LoginCommandValidator : AbstractValidator<LoginCommand>
 {
@@ -43,6 +53,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
     private readonly IAuthAuditLogRepository _audit;
     private readonly IRequestContext _requestContext;
     private readonly ILogger<LoginCommandHandler> _logger;
+    private readonly IRefreshTokenRepository _refreshTokens;
+    private readonly JwtSettings _jwtSettings;
 
     public LoginCommandHandler(
         IUserRepository userRepository,
@@ -52,7 +64,9 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         IPasswordHasher passwordHasher,
         IAuthAuditLogRepository audit,
         IRequestContext requestContext,
-        ILogger<LoginCommandHandler> logger)
+        ILogger<LoginCommandHandler> logger,
+        IRefreshTokenRepository refreshTokens,
+        JwtSettings jwtSettings)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
@@ -62,6 +76,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         _audit = audit;
         _requestContext = requestContext;
         _logger = logger;
+        _refreshTokens = refreshTokens;
+        _jwtSettings = jwtSettings;
     }
 
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -107,10 +123,26 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
         await _userRepository.UpdateAsync(user, cancellationToken);
 
         var token = _jwtService.GenerateToken(user.Id, user.FullName, user.Role.ToString(), tenantId);
+        var accessExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.ExpirationMinutes);
+
+        // Refresh rotativo: se guarda hasheado y viaja en cookie httpOnly.
+        var rawRefresh = SecureToken.Create();
+        var refreshExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        await _refreshTokens.CreateAsync(
+            new RefreshToken(user.Id, SecureToken.Hash(rawRefresh), refreshExpiresAt, _requestContext.IpAddress),
+            cancellationToken);
 
         await SafeAuditAsync(AuthAuditEvents.Login, true, tenantId, user.Email ?? identifier, user.Id, cancellationToken);
 
-        return new LoginResponse(user.Id, user.FullName, user.Role.ToString(), token);
+        return new LoginResponse(
+            user.Id,
+            user.FullName,
+            user.Role.ToString(),
+            user.Email,
+            token,
+            accessExpiresAt,
+            rawRefresh,
+            refreshExpiresAt);
     }
 
     /// <summary>

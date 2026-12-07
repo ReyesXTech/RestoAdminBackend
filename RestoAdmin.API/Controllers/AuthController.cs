@@ -1,29 +1,92 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore.Metadata;
+using RestoAdmin.API.Auth;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Features.Auth;
-using RestoAdmin.Application.Features.User;
-using RestoAdmin.Domain.Entities;
-using RestoAdmin.Domain.Enums;
-using RestoAdmin.Infrastructure.Persistence;
-using System.ComponentModel.DataAnnotations;
 
 namespace RestoAdmin.API.Controllers;
 
-
 public class AuthController : ApiControllerBase
 {
+    /// <summary>
+    /// Inicia sesión. El JWT y el refresh token viajan en cookies httpOnly:
+    /// el cuerpo solo devuelve los datos públicos del usuario.
+    /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult<LoginResponse>> Login(LoginCommand command)
+    public async Task<IActionResult> Login(LoginCommand command)
     {
         var result = await Mediator.Send(command);
-        return Ok(result);
+        AuthCookies.Set(Response, result, Request.IsHttps);
+
+        return Ok(new { result.UserId, result.FullName, result.Role, result.Email });
+    }
+
+    /// <summary>Renueva la sesión con el refresh token rotativo.</summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Refresh()
+    {
+        var raw = Request.Cookies[AuthCookies.Refresh];
+        if (string.IsNullOrWhiteSpace(raw))
+            return Unauthorized();
+
+        try
+        {
+            var result = await Mediator.Send(new RefreshSessionCommand(raw));
+            AuthCookies.Set(Response, result, Request.IsHttps);
+            return Ok(new { result.UserId, result.FullName, result.Role, result.Email });
+        }
+        catch (ValidationException)
+        {
+            AuthCookies.Clear(Response);
+            return Unauthorized();
+        }
+    }
+
+    /// <summary>Devuelve el usuario de la sesión actual.</summary>
+    [HttpGet("me")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<MeResponse>> Me()
+    {
+        var me = await Mediator.Send(new GetMeQuery());
+        return Ok(me);
+    }
+
+    [HttpPost("logout")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> Logout()
+    {
+        // El token de acceso puede venir de la cookie httpOnly (dashboard) o del
+        // header (clientes técnicos). Se revoca en la lista negra si es válido.
+        var accessToken = Request.Cookies[AuthCookies.Access];
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            var header = Request.Headers.Authorization.ToString();
+            if (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                accessToken = header["Bearer ".Length..].Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(accessToken))
+        {
+            var expClaim = User.FindFirst("exp")?.Value;
+            if (expClaim is not null && long.TryParse(expClaim, out var expUnix))
+            {
+                var expiresAtUtc = DateTimeOffset.FromUnixTimeSeconds(expUnix).UtcDateTime;
+                var repo = HttpContext.RequestServices.GetRequiredService<ITokenBlacklistRepository>();
+                await repo.RevokeTokenAsync(accessToken, expiresAtUtc);
+            }
+        }
+
+        await Mediator.Send(new LogoutCommand(Request.Cookies[AuthCookies.Refresh]));
+        AuthCookies.Clear(Response);
+
+        return NoContent();
     }
 
     /// <summary>
@@ -58,31 +121,4 @@ public class AuthController : ApiControllerBase
         await Mediator.Send(command);
         return NoContent();
     }
-
-    [HttpPost("logout")]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)] // Requiere JWT válido (aunque esté a punto de ser revocado)
-    public async Task<IActionResult> Logout()
-    {
-        var authHeader = HttpContext.Request.Headers.Authorization.ToString();
-        if (string.IsNullOrEmpty(authHeader) || !authHeader.StartsWith("Bearer "))
-            return BadRequest("Token no proporcionado.");
-
-        var token = authHeader.Substring("Bearer ".Length).Trim();
-
-        // Obtener la fecha de expiración del token (desde los claims)
-        var expClaim = User.FindFirst("exp")?.Value;
-        if (expClaim == null)
-            return BadRequest("Token inválido o sin fecha de expiración.");
-
-        var expUnix = long.Parse(expClaim);
-        var expiresAtUtc = DateTimeOffset.FromUnixTimeSeconds(expUnix).UtcDateTime;
-
-        // Revocar el token
-        var repo = HttpContext.RequestServices.GetRequiredService<ITokenBlacklistRepository>();
-        await repo.RevokeTokenAsync(token, expiresAtUtc);
-
-        return NoContent();
-    }
-
 }
-

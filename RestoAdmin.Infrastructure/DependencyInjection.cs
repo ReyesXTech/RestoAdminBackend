@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<IPasswordResetTokenRepository, PasswordResetTokenRepository>();
         services.AddScoped<ITenantInvitationRepository, TenantInvitationRepository>();
         services.AddScoped<IAuthAuditLogRepository, AuthAuditLogRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IRequestContext, HttpRequestContext>();
 
         // Email: SMTP real (Mailpit en desarrollo, Brevo/Resend en producción)
@@ -86,6 +87,18 @@ public static class DependencyInjection
 
         // Registrar configuración de JWT
         services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+
+        // Copia singleton para que los handlers (login/refresh) puedan leer la
+        // caducidad sin depender de Microsoft.Extensions.Options en Application.
+        var jwtSection = configuration.GetSection("Jwt");
+        services.AddSingleton(new JwtSettings
+        {
+            SecretKey = jwtSection["SecretKey"] ?? string.Empty,
+            Issuer = jwtSection["Issuer"] ?? "RestoAdmin",
+            Audience = jwtSection["Audience"] ?? "RestoAdminClients",
+            ExpirationMinutes = int.TryParse(jwtSection["ExpirationMinutes"], out var minutes) ? minutes : 60,
+            RefreshTokenExpirationDays = int.TryParse(jwtSection["RefreshTokenExpirationDays"], out var days) ? days : 7
+        });
 
         // URL pública del frontend (enlaces de correos). Singleton simple para no
         // meter Microsoft.Extensions.Options en la capa de aplicación.
