@@ -26,4 +26,23 @@ public class TenantController : ApiControllerBase
         await Mediator.Send(command);
         return NoContent();
     }
+
+    /// <summary>Perfil público del restaurante y datos que usa el bot.</summary>
+    [HttpGet("profile")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult<TenantProfileResponse>> GetProfile()
+    {
+        var profile = await Mediator.Send(new GetTenantProfileQuery());
+        return Ok(profile);
+    }
+
+    /// <summary>Guardar el perfil (puede quedar incompleto mientras se llena).</summary>
+    [HttpPut("profile")]
+    [Authorize(Roles = "Admin,Owner")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> UpdateProfile(UpdateTenantProfileCommand command)
+    {
+        await Mediator.Send(command);
+        return NoContent();
+    }
 }

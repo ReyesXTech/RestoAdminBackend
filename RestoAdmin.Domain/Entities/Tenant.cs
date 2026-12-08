@@ -1,6 +1,9 @@
+using System.Net.Mail;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
+using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Domain.Entities;
 
@@ -43,6 +46,41 @@ public class Tenant : BaseEntity
 
     /// <summary>Rango de entrega prometido, en minutos (ej. 45).</summary>
     public int? DeliveryEstimateMinutes { get; private set; }
+
+    // ── Perfil público del restaurante (opcional hasta completar onboarding) ──
+
+    public string? Description { get; private set; }
+    public string? Cuisine { get; private set; }
+    public string? PriceRange { get; private set; }
+
+    public string? AddressCity { get; private set; }
+    public string? AddressMunicipality { get; private set; }
+    public string? AddressStreet { get; private set; }
+    public string? AddressReference { get; private set; }
+    public string? AddressCountry { get; private set; }
+    public string? PostalCode { get; private set; }
+    public double? Latitude { get; private set; }
+    public double? Longitude { get; private set; }
+
+    public string? PublicPhone { get; private set; }
+    public string? WhatsApp { get; private set; }
+    public string? PublicEmail { get; private set; }
+    public string? Website { get; private set; }
+    public string? Instagram { get; private set; }
+    public string? Facebook { get; private set; }
+
+    /// <summary>Horario semanal en JSON; null hasta que el restaurante lo configure.</summary>
+    public string? OpeningHoursJson { get; private set; }
+
+    public string? LogoUrl { get; private set; }
+    public string? CoverUrl { get; private set; }
+
+    public decimal? DeliveryFee { get; private set; }
+    public decimal? MinimumOrder { get; private set; }
+    public string? DeliveryZones { get; private set; }
+
+    /// <summary>Flag de la función de reparto (Beta). Apagada por defecto.</summary>
+    public bool CourierEnabled { get; private set; }
 
     /// <summary>
     /// Límites del plan en JSON (conversaciones/mes, usuarios, sucursales).
@@ -129,6 +167,129 @@ public class Tenant : BaseEntity
         PaymentInstructions = instructions;
         DeliveryEstimateMinutes = deliveryEstimateMinutes;
         MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// Actualiza el perfil público. Los campos vacíos se guardan como null:
+    /// el perfil puede quedar incompleto mientras el restaurante lo llena.
+    /// </summary>
+    public void UpdateProfile(TenantProfileData profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        Description = NormalizeOptional(profile.Description, 1000, nameof(profile.Description));
+        Cuisine = NormalizeOptional(profile.Cuisine, 100, nameof(profile.Cuisine));
+        PriceRange = NormalizeOptional(profile.PriceRange, 20, nameof(profile.PriceRange));
+
+        AddressCity = NormalizeOptional(profile.AddressCity, 100, nameof(profile.AddressCity));
+        AddressMunicipality = NormalizeOptional(profile.AddressMunicipality, 100, nameof(profile.AddressMunicipality));
+        AddressStreet = NormalizeOptional(profile.AddressStreet, 200, nameof(profile.AddressStreet));
+        AddressReference = NormalizeOptional(profile.AddressReference, 500, nameof(profile.AddressReference));
+        AddressCountry = NormalizeOptional(profile.AddressCountry, 100, nameof(profile.AddressCountry));
+        PostalCode = NormalizeOptional(profile.PostalCode, 20, nameof(profile.PostalCode));
+
+        if (profile.Latitude.HasValue != profile.Longitude.HasValue)
+            throw new DomainValidationException("location", "Latitud y longitud deben ir juntas.");
+        if (profile.Latitude is < -90 or > 90)
+            throw new DomainValidationException(nameof(profile.Latitude), "La latitud debe estar entre -90 y 90.");
+        if (profile.Longitude is < -180 or > 180)
+            throw new DomainValidationException(nameof(profile.Longitude), "La longitud debe estar entre -180 y 180.");
+
+        Latitude = profile.Latitude;
+        Longitude = profile.Longitude;
+
+        PublicPhone = NormalizePhone(profile.PublicPhone, nameof(profile.PublicPhone));
+        WhatsApp = NormalizePhone(profile.WhatsApp, nameof(profile.WhatsApp));
+        PublicEmail = NormalizeEmail(profile.PublicEmail, nameof(profile.PublicEmail));
+        Website = NormalizeUrl(profile.Website, 300, nameof(profile.Website));
+        Instagram = NormalizeUrl(profile.Instagram, 200, nameof(profile.Instagram));
+        Facebook = NormalizeUrl(profile.Facebook, 200, nameof(profile.Facebook));
+
+        OpeningHoursJson = NormalizeOpeningHours(profile.OpeningHoursJson);
+
+        LogoUrl = NormalizeUrl(profile.LogoUrl, 500, nameof(profile.LogoUrl));
+        CoverUrl = NormalizeUrl(profile.CoverUrl, 500, nameof(profile.CoverUrl));
+
+        DeliveryFee = NormalizeMoney(profile.DeliveryFee, nameof(profile.DeliveryFee));
+        MinimumOrder = NormalizeMoney(profile.MinimumOrder, nameof(profile.MinimumOrder));
+        DeliveryZones = NormalizeOptional(profile.DeliveryZones, 1000, nameof(profile.DeliveryZones));
+
+        CourierEnabled = profile.CourierEnabled;
+        MarkAsUpdated();
+    }
+
+    private static string? NormalizeOptional(string? value, int maxLength, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+
+        var trimmed = value.Trim();
+        if (trimmed.Length > maxLength)
+            throw new DomainValidationException(fieldName, $"No puede exceder {maxLength} caracteres.");
+
+        return trimmed;
+    }
+
+    private static string? NormalizeEmail(string? value, string fieldName)
+    {
+        var normalized = NormalizeOptional(value, 200, fieldName);
+        if (normalized is null) return null;
+
+        if (!MailAddress.TryCreate(normalized, out _))
+            throw new DomainValidationException(fieldName, "El email no tiene un formato válido.");
+
+        return normalized;
+    }
+
+    private static string? NormalizePhone(string? value, string fieldName)
+    {
+        var normalized = NormalizeOptional(value, 30, fieldName);
+        if (normalized is null) return null;
+
+        if (!Regex.IsMatch(normalized, @"^[0-9+()\-\s]{6,30}$"))
+            throw new DomainValidationException(fieldName, "El teléfono solo admite números, +, paréntesis, espacios y guiones.");
+
+        return normalized;
+    }
+
+    private static string? NormalizeUrl(string? value, int maxLength, string fieldName)
+    {
+        var normalized = NormalizeOptional(value, maxLength, fieldName);
+        if (normalized is null) return null;
+
+        if (normalized.StartsWith('/')) return normalized;
+
+        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            throw new DomainValidationException(fieldName, "Debe ser una URL http(s) o una ruta que empiece por /.");
+
+        return normalized;
+    }
+
+    private static string? NormalizeOpeningHours(string? value)
+    {
+        var normalized = NormalizeOptional(value, 4000, "openingHoursJson");
+        if (normalized is null) return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(normalized);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                throw new DomainValidationException("openingHoursJson", "El horario debe ser una lista de días.");
+        }
+        catch (JsonException)
+        {
+            throw new DomainValidationException("openingHoursJson", "El horario no es un JSON válido.");
+        }
+
+        return normalized;
+    }
+
+    private static decimal? NormalizeMoney(decimal? value, string fieldName)
+    {
+        if (value is < 0 or > 1_000_000)
+            throw new DomainValidationException(fieldName, "El monto debe estar entre 0 y 1.000.000.");
+
+        return value;
     }
 
     public void Rename(string name)

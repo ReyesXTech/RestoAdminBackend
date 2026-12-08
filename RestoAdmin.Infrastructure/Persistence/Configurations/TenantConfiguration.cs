@@ -52,6 +52,43 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(t => t.PaymentInstructions)
             .HasMaxLength(1000);
 
+        builder.Property(t => t.DeliveryEstimateMinutes);
+
+        // Perfil público: todos nullable salvo el flag de reparto.
+        builder.Property(t => t.Description).HasMaxLength(1000);
+        builder.Property(t => t.Cuisine).HasMaxLength(100);
+        builder.Property(t => t.PriceRange).HasMaxLength(20);
+
+        builder.Property(t => t.AddressCity).HasMaxLength(100);
+        builder.Property(t => t.AddressMunicipality).HasMaxLength(100);
+        builder.Property(t => t.AddressStreet).HasMaxLength(200);
+        builder.Property(t => t.AddressReference).HasMaxLength(500);
+        builder.Property(t => t.AddressCountry).HasMaxLength(100);
+        builder.Property(t => t.PostalCode).HasMaxLength(20);
+
+        builder.Property(t => t.Latitude);
+        builder.Property(t => t.Longitude);
+
+        builder.Property(t => t.PublicPhone).HasMaxLength(30);
+        builder.Property(t => t.WhatsApp).HasMaxLength(30);
+        builder.Property(t => t.PublicEmail).HasMaxLength(200);
+        builder.Property(t => t.Website).HasMaxLength(300);
+        builder.Property(t => t.Instagram).HasMaxLength(200);
+        builder.Property(t => t.Facebook).HasMaxLength(200);
+
+        builder.Property(t => t.OpeningHoursJson).HasColumnType("text");
+        builder.Property(t => t.LogoUrl).HasMaxLength(500);
+        builder.Property(t => t.CoverUrl).HasMaxLength(500);
+
+        builder.Property(t => t.DeliveryFee).HasPrecision(18, 2);
+        builder.Property(t => t.MinimumOrder).HasPrecision(18, 2);
+        builder.Property(t => t.DeliveryZones).HasMaxLength(1000);
+
+        // Reparto (Beta): siempre tiene valor; apagado por defecto.
+        builder.Property(t => t.CourierEnabled)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         // Texto libre: los límites cambian sin migrar el esquema.
         builder.Property(t => t.LimitsJson).HasColumnType("text");
 
