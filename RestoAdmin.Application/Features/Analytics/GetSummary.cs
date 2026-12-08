@@ -24,7 +24,6 @@ public record AnalyticsSummaryResponse(
     int ReadyOrders,
     int CancelledOrders,
     List<CurrencyAmount> RevenueByCurrency,
-    List<CurrencyAmount> AverageTicketByCurrency,
     List<TopProductResponse> TopProducts,
     List<HourCountResponse> PeakHours
 );
@@ -62,12 +61,6 @@ public class GetAnalyticsSummaryQueryHandler : IRequestHandler<GetAnalyticsSumma
             .OrderByDescending(x => x.Amount)
             .ToList();
 
-        var average = ready
-            .GroupBy(o => o.Total.Currency.ToString())
-            .Select(g => new CurrencyAmount(g.Key, Math.Round(g.Average(o => o.Total.Amount), 2), g.Count()))
-            .OrderByDescending(x => x.Amount)
-            .ToList();
-
         var topProducts = ready
             .SelectMany(o => o.Items.Select(i => new { Item = i }))
             .GroupBy(x => new { x.Item.ProductName, Currency = x.Item.UnitPrice.Currency.ToString() })
@@ -80,10 +73,14 @@ public class GetAnalyticsSummaryQueryHandler : IRequestHandler<GetAnalyticsSumma
             .Take(5)
             .ToList();
 
+        // La hora representativa es la de entrega solicitada, no la de creación:
+        // un pedido puede hacerse de madrugada para entregarse al mediodía.
         var peakHours = orders
-            .GroupBy(o => _dateTimeProvider.ConvertToLocal(o.CreationAtUtc).Hour)
+            .Where(o => o.Status != OrderStatus.Cancelado)
+            .GroupBy(o => _dateTimeProvider.ConvertToLocal(o.DesiredDeliveryAtUtc).Hour)
             .Select(g => new HourCountResponse(g.Key, g.Count()))
             .OrderByDescending(h => h.Orders)
+            .ThenBy(h => h.Hour)
             .Take(6)
             .ToList();
 
@@ -94,7 +91,6 @@ public class GetAnalyticsSummaryQueryHandler : IRequestHandler<GetAnalyticsSumma
             ready.Count,
             orders.Count(o => o.Status == OrderStatus.Cancelado),
             revenue,
-            average,
             topProducts,
             peakHours
         );
