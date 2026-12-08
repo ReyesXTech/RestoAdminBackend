@@ -122,4 +122,41 @@ public class TenantProfileTests
         Assert.Null(tenant.Latitude);
         Assert.False(tenant.CourierEnabled);
     }
+
+    [Fact]
+    public void UpdateProfile_ZonasValidas_GuardaJson()
+    {
+        var tenant = new Tenant("Rei Sushi", "rei-sushi");
+
+        tenant.UpdateProfile(EmptyProfile() with
+        {
+            DeliveryZones = "[{\"place\":\"Vedado\",\"fee\":150,\"etaMinutes\":30,\"minimumOrder\":500}]",
+        });
+
+        Assert.Contains("Vedado", tenant.DeliveryZones);
+    }
+
+    [Fact]
+    public void UpdateProfile_ZonaSinLugar_Lanza()
+    {
+        var tenant = new Tenant("Rei Sushi", "rei-sushi");
+
+        Assert.Throws<DomainValidationException>(() =>
+            tenant.UpdateProfile(EmptyProfile() with
+            {
+                DeliveryZones = "[{\"fee\":150}]",
+            }));
+    }
+
+    [Fact]
+    public void UpdateProfile_ZonaSinCosto_Lanza()
+    {
+        var tenant = new Tenant("Rei Sushi", "rei-sushi");
+
+        Assert.Throws<DomainValidationException>(() =>
+            tenant.UpdateProfile(EmptyProfile() with
+            {
+                DeliveryZones = "[{\"place\":\"Vedado\"}]",
+            }));
+    }
 }

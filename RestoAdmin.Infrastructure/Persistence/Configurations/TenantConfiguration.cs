@@ -82,7 +82,7 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         builder.Property(t => t.DeliveryFee).HasPrecision(18, 2);
         builder.Property(t => t.MinimumOrder).HasPrecision(18, 2);
-        builder.Property(t => t.DeliveryZones).HasMaxLength(1000);
+        builder.Property(t => t.DeliveryZones).HasColumnType("text");
 
         // Reparto (Beta): siempre tiene valor; apagado por defecto.
         builder.Property(t => t.CourierEnabled)

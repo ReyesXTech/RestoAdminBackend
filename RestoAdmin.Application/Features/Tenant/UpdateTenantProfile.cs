@@ -80,7 +80,7 @@ public class UpdateTenantProfileCommandValidator : AbstractValidator<UpdateTenan
             .GreaterThanOrEqualTo(0)
             .LessThanOrEqualTo(1_000_000)
             .When(x => x.MinimumOrder.HasValue);
-        RuleFor(x => x.DeliveryZones).MaximumLength(1000);
+        RuleFor(x => x.DeliveryZones).MaximumLength(4000);
 
         RuleFor(x => x.PaymentInstructions).MaximumLength(1000);
         RuleFor(x => x.DeliveryEstimateMinutes)

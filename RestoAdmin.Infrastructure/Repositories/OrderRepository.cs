@@ -62,9 +62,20 @@ public class OrderRepository : IOrderRepository
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
+            // El teléfono se guarda en E.164 ("+5350000000"), pero la UI lo muestra
+            // con espacios ("+53 5 0000000"). Para buscar por teléfono comparamos
+            // solo dígitos; nombre y dirección siguen usando el término original.
+            var phoneDigits = new string(searchTerm.Where(char.IsDigit).ToArray());
+            var phoneCandidate = new string(searchTerm
+                .Where(c => c != '+' && c != '-' && c != '(' && c != ')' && !char.IsWhiteSpace(c))
+                .ToArray());
+            var hasPhoneSearch = phoneDigits.Length >= 4
+                && phoneCandidate.Length > 0
+                && phoneCandidate.All(char.IsDigit);
+
             query = query.Where(o =>
                 EF.Functions.ILike(o.ClientName, $"%{searchTerm}%") ||
-                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%") ||
+                (hasPhoneSearch && EF.Functions.ILike(o.Phone.Value, $"%{phoneDigits}%")) ||
                 EF.Functions.ILike(o.DeliveryAddress.City, $"%{searchTerm}%") ||
                 EF.Functions.ILike(o.DeliveryAddress.Municipality, $"%{searchTerm}%") ||
                 EF.Functions.ILike(o.DeliveryAddress.Street, $"%{searchTerm}%") ||

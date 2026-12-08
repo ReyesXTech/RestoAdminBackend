@@ -212,7 +212,7 @@ public class Tenant : BaseEntity
 
         DeliveryFee = NormalizeMoney(profile.DeliveryFee, nameof(profile.DeliveryFee));
         MinimumOrder = NormalizeMoney(profile.MinimumOrder, nameof(profile.MinimumOrder));
-        DeliveryZones = NormalizeOptional(profile.DeliveryZones, 1000, nameof(profile.DeliveryZones));
+        DeliveryZones = NormalizeDeliveryZones(profile.DeliveryZones);
 
         CourierEnabled = profile.CourierEnabled;
         MarkAsUpdated();
@@ -290,6 +290,54 @@ public class Tenant : BaseEntity
             throw new DomainValidationException(fieldName, "El monto debe estar entre 0 y 1.000.000.");
 
         return value;
+    }
+
+    /// <summary>
+    /// Zonas de entrega como JSON: [{ place, fee, etaMinutes?, minimumOrder? }].
+    /// Lugar y costo son obligatorios; el resto es opcional.
+    /// </summary>
+    private static string? NormalizeDeliveryZones(string? value)
+    {
+        var normalized = NormalizeOptional(value, 4000, "deliveryZones");
+        if (normalized is null) return null;
+
+        try
+        {
+            using var document = JsonDocument.Parse(normalized);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                throw new DomainValidationException("deliveryZones", "Las zonas de entrega deben ser una lista.");
+
+            foreach (var zone in document.RootElement.EnumerateArray())
+            {
+                if (zone.ValueKind != JsonValueKind.Object ||
+                    !zone.TryGetProperty("place", out var place) ||
+                    place.ValueKind != JsonValueKind.String ||
+                    string.IsNullOrWhiteSpace(place.GetString()) ||
+                    place.GetString()!.Trim().Length > 120)
+                    throw new DomainValidationException("deliveryZones", "Cada zona necesita un lugar válido.");
+
+                if (!zone.TryGetProperty("fee", out var fee) ||
+                    !fee.TryGetDecimal(out var feeValue) ||
+                    feeValue is < 0 or > 1_000_000)
+                    throw new DomainValidationException("deliveryZones", "Cada zona necesita un costo de envío válido.");
+
+                if (zone.TryGetProperty("etaMinutes", out var eta) &&
+                    eta.ValueKind != JsonValueKind.Null &&
+                    (!eta.TryGetInt32(out var etaValue) || etaValue is < 0 or > 240))
+                    throw new DomainValidationException("deliveryZones", "El tiempo de entrega debe estar entre 0 y 240 minutos.");
+
+                if (zone.TryGetProperty("minimumOrder", out var minimum) &&
+                    minimum.ValueKind != JsonValueKind.Null &&
+                    (!minimum.TryGetDecimal(out var minimumValue) || minimumValue is < 0 or > 1_000_000))
+                    throw new DomainValidationException("deliveryZones", "El pedido mínimo debe estar entre 0 y 1.000.000.");
+            }
+        }
+        catch (JsonException)
+        {
+            throw new DomainValidationException("deliveryZones", "Las zonas de entrega no son un JSON válido.");
+        }
+
+        return normalized;
     }
 
     public void Rename(string name)
