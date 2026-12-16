@@ -49,8 +49,10 @@ public class PhoneNumberTests
     }
 
     [Fact]
-    public void Create_WithoutPlus_Throws()
+    public void Create_WithoutPlus_NormalizesCubanNumber()
     {
-        Assert.Throws<DomainValidationException>(() => PhoneNumber.Create("5351234567"));
+        // Acepta el número sin "+" y lo normaliza a E.164 usando Cuba como región por defecto.
+        var p = PhoneNumber.Create("5351234567");
+        Assert.Equal("+5351234567", p.Value);
     }
 }
