@@ -30,7 +30,7 @@ public class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
             .EmailAddress().WithMessage("El email no tiene un formato válido.")
             .When(x => !string.IsNullOrWhiteSpace(x.Email));
         RuleFor(x => x.Password)
-            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+            .MinimumLength(8).WithMessage("La contraseña debe tener al menos 8 caracteres.")
             .Matches("[A-Za-z]").WithMessage("La contraseña debe incluir al menos una letra.")
             .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.")
             .When(x => !string.IsNullOrEmpty(x.Password));

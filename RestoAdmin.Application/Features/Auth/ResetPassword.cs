@@ -18,7 +18,7 @@ public class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordComm
         RuleFor(x => x.Token).NotEmpty();
         RuleFor(x => x.NewPassword)
             .NotEmpty()
-            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+            .MinimumLength(8).WithMessage("La contraseña debe tener al menos 8 caracteres.")
             .Matches("[A-Za-z]").WithMessage("La contraseña debe incluir al menos una letra.")
             .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.");
     }

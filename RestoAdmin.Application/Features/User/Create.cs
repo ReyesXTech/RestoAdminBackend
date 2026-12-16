@@ -28,7 +28,7 @@ public class CreateUserCommandValidator : AbstractValidator<CreateUserCommand>
             .EmailAddress().WithMessage("El email no tiene un formato válido.");
         RuleFor(x => x.Password)
             .NotEmpty()
-            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+            .MinimumLength(8).WithMessage("La contraseña debe tener al menos 8 caracteres.")
             .Matches("[A-Za-z]").WithMessage("La contraseña debe incluir al menos una letra.")
             .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.");
         RuleFor(x => x.Role).IsInEnum();
