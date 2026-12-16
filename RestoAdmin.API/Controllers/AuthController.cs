@@ -31,7 +31,6 @@ public class AuthController : ApiControllerBase
     /// <summary>Renueva la sesión con el refresh token rotativo.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting("auth")]
     public async Task<IActionResult> Refresh()
     {
         var raw = Request.Cookies[AuthCookies.Refresh];
