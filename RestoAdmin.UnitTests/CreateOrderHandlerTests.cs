@@ -20,6 +20,9 @@ public class CreateOrderHandlerTests
     private readonly Mock<IDateTimeProvider> _dateTimeProviderMock;
     private readonly Mock<IOrderStatusHistoryRepository> _historyMock;
     private readonly Mock<ICurrentUserService> _currentUserMock;
+    private readonly Mock<ITenantRepository> _tenantRepoMock;
+    private readonly Mock<ITenantProvider> _tenantProviderMock;
+    private readonly Mock<ICurrentExchangeRateRepository> _exchangeRateMock;
     private readonly CreateOrderCommandHandler _handler;
 
     // Hora local de Cuba para pruebas (22/04/2026 14:00 local)
@@ -39,13 +42,25 @@ public class CreateOrderHandlerTests
         _historyMock.Setup(x => x.AddAsync(It.IsAny<OrderStatusHistory>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _currentUserMock = new Mock<ICurrentUserService>();
+        _tenantRepoMock = new Mock<ITenantRepository>();
+        _tenantProviderMock = new Mock<ITenantProvider>();
+        _exchangeRateMock = new Mock<ICurrentExchangeRateRepository>();
+
+        _tenantProviderMock.Setup(x => x.TenantId).Returns(Guid.NewGuid());
+        _tenantRepoMock
+            .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Tenant("Test", "test-tenant"));
+
         _handler = new CreateOrderCommandHandler(
             _orderRepoMock.Object,
             _customerRepoMock.Object,
             _productRepoMock.Object,
             _dateTimeProviderMock.Object,
             _historyMock.Object,
-            _currentUserMock.Object);
+            _currentUserMock.Object,
+            _tenantRepoMock.Object,
+            _tenantProviderMock.Object,
+            _exchangeRateMock.Object);
     }
 
     [Fact]

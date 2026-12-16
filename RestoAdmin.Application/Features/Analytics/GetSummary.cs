@@ -14,6 +14,7 @@ namespace RestoAdmin.Application.Features.Analytics;
 public record GetAnalyticsSummaryQuery(int Days = 7) : IRequest<AnalyticsSummaryResponse>;
 
 public record CurrencyAmount(string Currency, decimal Amount, int Orders);
+public record DeliveryFeeSummary(string Owner, string Currency, decimal Amount, int Orders);
 public record TopProductResponse(string ProductName, int Quantity, decimal Amount, string Currency);
 public record HourCountResponse(int Hour, int Orders);
 
@@ -24,6 +25,7 @@ public record AnalyticsSummaryResponse(
     int ReadyOrders,
     int CancelledOrders,
     List<CurrencyAmount> RevenueByCurrency,
+    List<DeliveryFeeSummary> DeliveryFees,
     List<TopProductResponse> TopProducts,
     List<HourCountResponse> PeakHours
 );
@@ -55,10 +57,35 @@ public class GetAnalyticsSummaryQueryHandler : IRequestHandler<GetAnalyticsSumma
         var orders = await _orderRepository.GetForPeriodAsync(fromUtc, toUtc, cancellationToken);
         var ready = orders.Where(o => o.Status == OrderStatus.Listo).ToList();
 
+        // Lo que paga el cliente al restaurante puede estar en otra moneda
+        // (ej. productos en CUP y pago en USD). El envío se informa aparte.
         var revenue = ready
-            .GroupBy(o => o.Total.Currency.ToString())
-            .Select(g => new CurrencyAmount(g.Key, g.Sum(o => o.Total.Amount), g.Count()))
+            .Select(o => new
+            {
+                o.Id,
+                Payment = o.RestaurantPayment ?? o.Total
+            })
+            .GroupBy(x => x.Payment.Currency.ToString())
+            .Select(g => new CurrencyAmount(g.Key, g.Sum(x => x.Payment.Amount), g.Count()))
             .OrderByDescending(x => x.Amount)
+            .ToList();
+
+        // Los envíos del mensajero no son venta del restaurante; los del
+        // restaurante sí. Se muestran separados para no inflar el revenue.
+        var deliveryFees = ready
+            .Where(o => o.DeliveryFee is not null && o.DeliveryFeeOwner is not null)
+            .GroupBy(o => new
+            {
+                Owner = o.DeliveryFeeOwner!.Value.ToString(),
+                Currency = o.DeliveryFee!.Currency.ToString()
+            })
+            .Select(g => new DeliveryFeeSummary(
+                g.Key.Owner,
+                g.Key.Currency,
+                g.Sum(o => o.DeliveryFee!.Amount),
+                g.Count()))
+            .OrderBy(x => x.Owner)
+            .ThenByDescending(x => x.Amount)
             .ToList();
 
         var topProducts = ready
@@ -91,6 +118,7 @@ public class GetAnalyticsSummaryQueryHandler : IRequestHandler<GetAnalyticsSumma
             ready.Count,
             orders.Count(o => o.Status == OrderStatus.Cancelado),
             revenue,
+            deliveryFees,
             topProducts,
             peakHours
         );

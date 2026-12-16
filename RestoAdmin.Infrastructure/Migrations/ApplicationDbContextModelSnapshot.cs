@@ -152,6 +152,14 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("DeliveryFeeOwner")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("DeliveryZoneName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTime>("DesiredDeliveryAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -160,6 +168,9 @@ namespace RestoAdmin.Infrastructure.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("ReadyAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReadyNotificationSentAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
@@ -457,6 +468,13 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Property<decimal?>("DeliveryFee")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("DeliveryFeeMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Messenger");
 
                     b.Property<string>("DeliveryZones")
                         .HasColumnType("text");
@@ -1038,6 +1056,29 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasForeignKey("OrderId");
                         });
 
+                    b.OwnsOne("RestoAdmin.Domain.ValueObjects.Money", "DeliveryFee", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("DeliveryFee_Amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("DeliveryFee_Currency");
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("Orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId");
+                        });
+
                     b.OwnsOne("RestoAdmin.Domain.ValueObjects.PhoneNumber", "Phone", b1 =>
                         {
                             b1.Property<Guid>("OrderId")
@@ -1048,6 +1089,29 @@ namespace RestoAdmin.Infrastructure.Migrations
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
                                 .HasColumnName("Phone_Value");
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("Orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId");
+                        });
+
+                    b.OwnsOne("RestoAdmin.Domain.ValueObjects.Money", "RestaurantPayment", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasColumnType("decimal(18,2)")
+                                .HasColumnName("RestaurantPayment_Amount");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("character varying(3)")
+                                .HasColumnName("RestaurantPayment_Currency");
 
                             b1.HasKey("OrderId");
 
@@ -1085,8 +1149,12 @@ namespace RestoAdmin.Infrastructure.Migrations
                     b.Navigation("DeliveryAddress")
                         .IsRequired();
 
+                    b.Navigation("DeliveryFee");
+
                     b.Navigation("Phone")
                         .IsRequired();
+
+                    b.Navigation("RestaurantPayment");
 
                     b.Navigation("Total")
                         .IsRequired();

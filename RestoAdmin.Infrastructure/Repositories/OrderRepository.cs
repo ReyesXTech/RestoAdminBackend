@@ -115,6 +115,12 @@ public class OrderRepository : IOrderRepository
                 )).ToList(),
                 TotalAmount = o.Total.Amount,
                 TotalCurrency = o.Total.Currency,
+                DeliveryZoneName = o.DeliveryZoneName,
+                DeliveryFeeAmount = o.DeliveryFee != null ? o.DeliveryFee.Amount : null,
+                DeliveryFeeCurrency = o.DeliveryFee != null ? o.DeliveryFee.Currency : null,
+                DeliveryFeeOwner = o.DeliveryFeeOwner,
+                RestaurantPaymentAmount = o.RestaurantPayment != null ? o.RestaurantPayment.Amount : o.Total.Amount,
+                RestaurantPaymentCurrency = o.RestaurantPayment != null ? o.RestaurantPayment.Currency : o.Total.Currency,
                 Status = o.Status,
                 // Convertir de UTC a local
                 CreationAtLocalTime = _dateTimeProvider.ConvertToLocal(o.CreationAtUtc),

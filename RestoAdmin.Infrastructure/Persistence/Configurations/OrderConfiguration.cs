@@ -56,6 +56,33 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
                 .HasDefaultValue(Currency.CUP);  // Opcional: usar el enum en lugar de string
         });
 
+        builder.Property(o => o.DeliveryZoneName).HasMaxLength(120);
+        builder.Property(o => o.DeliveryFeeOwner)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.OwnsOne(o => o.DeliveryFee, fee =>
+        {
+            fee.Property(f => f.Amount)
+                .HasColumnName("DeliveryFee_Amount")
+                .HasColumnType("decimal(18,2)");
+            fee.Property(f => f.Currency)
+                .HasColumnName("DeliveryFee_Currency")
+                .HasConversion<string>()
+                .HasMaxLength(3);
+        });
+
+        builder.OwnsOne(o => o.RestaurantPayment, payment =>
+        {
+            payment.Property(p => p.Amount)
+                .HasColumnName("RestaurantPayment_Amount")
+                .HasColumnType("decimal(18,2)");
+            payment.Property(p => p.Currency)
+                .HasColumnName("RestaurantPayment_Currency")
+                .HasConversion<string>()
+                .HasMaxLength(3);
+        });
+
         builder.Property(o => o.CreationAtUtc)
             .IsRequired();
 
@@ -63,6 +90,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired();
 
         builder.Property(o => o.ReadyAtUtc);
+        builder.Property(o => o.ReadyNotificationSentAtUtc);
         builder.Property(o => o.CanceledAtUtc);
         builder.Property(o => o.CancelReason).HasMaxLength(500);
 

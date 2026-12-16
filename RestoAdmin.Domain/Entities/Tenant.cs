@@ -41,6 +41,12 @@ public class Tenant : BaseEntity
     public string Currency { get; private set; } = "CUP";
     public WhatsAppMode WhatsAppMode { get; private set; } = WhatsAppMode.Qr;
 
+    /// <summary>
+    /// Quién cobra el envío por defecto: restaurante, mensajero o personalizado.
+    /// El default es mensajero porque es el modelo más común en Cuba.
+    /// </summary>
+    public DeliveryFeeMode DeliveryFeeMode { get; private set; } = DeliveryFeeMode.Messenger;
+
     /// <summary>Instrucciones de pago que el bot da al cliente (transferencia, efectivo...).</summary>
     public string? PaymentInstructions { get; private set; }
 
@@ -152,6 +158,15 @@ public class Tenant : BaseEntity
     public void SetWhatsAppMode(WhatsAppMode mode)
     {
         WhatsAppMode = mode;
+        MarkAsUpdated();
+    }
+
+    public void SetDeliveryFeeMode(DeliveryFeeMode mode)
+    {
+        if (!Enum.IsDefined(mode))
+            throw new DomainValidationException(nameof(mode), "Modo de cobro de envío inválido.");
+
+        DeliveryFeeMode = mode;
         MarkAsUpdated();
     }
 
@@ -330,6 +345,20 @@ public class Tenant : BaseEntity
                     minimum.ValueKind != JsonValueKind.Null &&
                     (!minimum.TryGetDecimal(out var minimumValue) || minimumValue is < 0 or > 1_000_000))
                     throw new DomainValidationException("deliveryZones", "El pedido mínimo debe estar entre 0 y 1.000.000.");
+
+                if (zone.TryGetProperty("feeOwner", out var feeOwner) && feeOwner.ValueKind != JsonValueKind.Null)
+                {
+                    if (feeOwner.ValueKind != JsonValueKind.String ||
+                        !Enum.TryParse<DeliveryFeeOwner>(feeOwner.GetString(), true, out _))
+                        throw new DomainValidationException("deliveryZones", "El dueño del envío de la zona es inválido.");
+                }
+
+                if (zone.TryGetProperty("feeCurrency", out var feeCurrency) && feeCurrency.ValueKind != JsonValueKind.Null)
+                {
+                    if (feeCurrency.ValueKind != JsonValueKind.String ||
+                        !Enum.TryParse<Currency>(feeCurrency.GetString(), true, out _))
+                        throw new DomainValidationException("deliveryZones", "La moneda del envío de la zona es inválida.");
+                }
             }
         }
         catch (JsonException)

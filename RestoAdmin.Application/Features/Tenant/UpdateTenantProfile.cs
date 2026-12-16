@@ -3,6 +3,7 @@ using MediatR;
 using RestoAdmin.Application.Abstractions.Interfaces;
 using RestoAdmin.Application.Abstractions.Services;
 using RestoAdmin.Domain.Entities;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 
@@ -39,7 +40,8 @@ public record UpdateTenantProfileCommand(
     string? DeliveryZones,
     bool CourierEnabled,
     string? PaymentInstructions,
-    int? DeliveryEstimateMinutes
+    int? DeliveryEstimateMinutes,
+    string? DeliveryFeeMode
 ) : IRequest;
 
 public class UpdateTenantProfileCommandValidator : AbstractValidator<UpdateTenantProfileCommand>
@@ -86,6 +88,10 @@ public class UpdateTenantProfileCommandValidator : AbstractValidator<UpdateTenan
         RuleFor(x => x.DeliveryEstimateMinutes)
             .InclusiveBetween(0, 240)
             .When(x => x.DeliveryEstimateMinutes.HasValue);
+        RuleFor(x => x.DeliveryFeeMode)
+            .Must(value => Enum.TryParse<DeliveryFeeMode>(value, true, out _))
+            .When(x => !string.IsNullOrWhiteSpace(x.DeliveryFeeMode))
+            .WithMessage("El modo de cobro del envío es inválido.");
     }
 }
 
@@ -139,6 +145,10 @@ public class UpdateTenantProfileCommandHandler : IRequestHandler<UpdateTenantPro
             request.CourierEnabled));
 
         tenant.UpdateCheckoutSettings(request.PaymentInstructions, request.DeliveryEstimateMinutes);
+
+        if (!string.IsNullOrWhiteSpace(request.DeliveryFeeMode) &&
+            Enum.TryParse<DeliveryFeeMode>(request.DeliveryFeeMode, true, out var mode))
+            tenant.SetDeliveryFeeMode(mode);
 
         await _tenants.UpdateAsync(tenant, cancellationToken);
     }

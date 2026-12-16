@@ -48,9 +48,26 @@ public class WhatsAppInstance : BaseEntity, ITenantEntity
         MarkAsUpdated();
     }
 
-    public void MarkDisconnected()
+    public void MarkDisconnected(bool forgetPhone = false)
     {
         Status = WhatsAppInstanceStatus.Disconnected;
+        if (forgetPhone) PhoneNumber = null;
+        MarkAsUpdated();
+    }
+
+    public void MarkQr()
+    {
+        Status = WhatsAppInstanceStatus.Qr;
+        MarkAsUpdated();
+    }
+
+    /// <summary>
+    /// Cambia el nombre de la instancia en Evolution. Se usa para rotar el nombre
+    /// cuando la instancia anterior queda en un estado del que no se puede salir.
+    /// </summary>
+    public void Rename(string instanceName)
+    {
+        InstanceName = NormalizeInstanceName(instanceName);
         MarkAsUpdated();
     }
 

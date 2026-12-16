@@ -39,6 +39,12 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasMaxLength(20)
             .HasDefaultValue(Domain.Enums.WhatsAppMode.Qr);
 
+        // En Cuba el default es que el mensajero cobre el envío aparte.
+        builder.Property(t => t.DeliveryFeeMode)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(Domain.Enums.DeliveryFeeMode.Messenger);
+
         builder.Property(t => t.TimeZone)
             .IsRequired()
             .HasMaxLength(100)

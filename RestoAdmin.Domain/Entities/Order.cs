@@ -18,6 +18,21 @@ public class Order : BaseEntity, ITenantEntity
 
     public Money Total { get; private set; }
 
+    /// <summary>Zona de entrega elegida (snapshot del nombre al crear el pedido).</summary>
+    public string? DeliveryZoneName { get; private set; }
+
+    /// <summary>Costo de envío. Puede ser null si no se cobra o no se conoce.</summary>
+    public Money? DeliveryFee { get; private set; }
+
+    /// <summary>Quién cobra ese envío: restaurante o mensajero.</summary>
+    public DeliveryFeeOwner? DeliveryFeeOwner { get; private set; }
+
+    /// <summary>
+    /// Lo que paga el cliente al restaurante por los productos. Puede estar en
+    /// una moneda distinta al total del menú (por ejemplo, total CUP y pago USD).
+    /// </summary>
+    public Money? RestaurantPayment { get; private set; }
+
     /// <summary>
     /// Todas las fechas se almacenan en UTC.
     /// La conversión a hora local de Cuba se realiza en los DTO al exponer los datos.
@@ -25,6 +40,7 @@ public class Order : BaseEntity, ITenantEntity
     public DateTime CreationAtUtc { get; private set; }
     public DateTime DesiredDeliveryAtUtc { get; private set; }                                   
     public DateTime? ReadyAtUtc { get; private set; }
+    public DateTime? ReadyNotificationSentAtUtc { get; private set; }
     public DateTime? CanceledAtUtc { get; private set; }
 
 
@@ -117,6 +133,12 @@ public class Order : BaseEntity, ITenantEntity
         }
     }
 
+    public void MarkReadyNotificationSent(DateTime utcNow)
+    {
+        ReadyNotificationSentAtUtc = utcNow;
+        MarkAsUpdated();
+    }
+
     public void RevertToPending()
     {
         if (Status == OrderStatus.Pendiente)
@@ -145,8 +167,24 @@ public class Order : BaseEntity, ITenantEntity
     }
 
 
-    public void SetInternalNote(string? note)
+    public void SetDeliveryDetails(string? zoneName, Money? deliveryFee, DeliveryFeeOwner? feeOwner)
     {
+        if ((deliveryFee is null) != (feeOwner is null))
+            throw new DomainValidationException(nameof(deliveryFee), "El costo y el dueño del envío deben ir juntos.");
+
+        DeliveryZoneName = string.IsNullOrWhiteSpace(zoneName) ? null : zoneName.Trim();
+        DeliveryFee = deliveryFee;
+        DeliveryFeeOwner = feeOwner;
+        MarkAsUpdated();
+    }
+
+    public void SetRestaurantPayment(Money payment)
+    {
+        RestaurantPayment = payment ?? throw new ArgumentNullException(nameof(payment));
+        MarkAsUpdated();
+    }
+
+    public void SetInternalNote(string? note)    {
         var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         if (trimmed is { Length: > 500 })
             throw new DomainValidationException(nameof(note), "La nota no puede exceder 500 caracteres.");

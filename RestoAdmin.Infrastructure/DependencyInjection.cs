@@ -7,6 +7,8 @@ using RestoAdmin.Application.Common.Models;
 using RestoAdmin.Application.Common.Security;
 using RestoAdmin.Infrastructure.Persistence;
 using RestoAdmin.Infrastructure.Persistence.Interceptors;
+using RestoAdmin.Infrastructure.Notifications;
+using RestoAdmin.Infrastructure.Evolution;
 using RestoAdmin.Infrastructure.Repositories;
 using RestoAdmin.Infrastructure.Services;
 using RestoAdmin.Infrastructure.Services.Email;
@@ -83,8 +85,32 @@ public static class DependencyInjection
         else
             services.AddScoped<IEmailService, NoopEmailService>();
 
+        // Aviso de pedido listo: el backend dispara un webhook de n8n, que
+        // resuelve la instancia del tenant y envía el WhatsApp.
+        services.Configure<N8nOptions>(configuration.GetSection(N8nOptions.SectionName));
+        services.AddHttpClient<IOrderReadyNotifier, N8nOrderReadyNotifier>();
+
+        // Panel de WhatsApp: cliente mínimo para crear/conectar instancias.
+        services.Configure<EvolutionOptions>(configuration.GetSection(EvolutionOptions.SectionName));
+        services.AddHttpClient<IEvolutionClient, EvolutionClient>(client =>
+            // Evolution puede tardar 8-50 s en devolver el primer QR (crear socket
+            // + versión de WhatsApp Web). nginx espera hasta 240 s.
+            client.Timeout = TimeSpan.FromSeconds(90));
+
+        // Limpieza de las claves de Redis que Evolution deja al eliminar instancias.
+        services.Configure<RedisOptions>(configuration.GetSection(RedisOptions.SectionName));
+        var redisConnectionString = configuration[$"{RedisOptions.SectionName}:ConnectionString"] ?? "redis:6379";
+        services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(_ =>
+        {
+            var options = StackExchange.Redis.ConfigurationOptions.Parse(redisConnectionString);
+            options.AbortOnConnectFail = false;
+            return StackExchange.Redis.ConnectionMultiplexer.Connect(options);
+        });
+        services.AddScoped<IEvolutionCacheCleaner, EvolutionCacheCleaner>();
+
         services.AddHostedService<TokenBlacklistCleanupService>();
         services.AddHostedService<IdempotencyKeyCleanupService>();
+        services.AddHostedService<WhatsAppSessionJanitor>();
 
         // Registrar IHttpContextAccessor para CurrentUserService
         services.AddHttpContextAccessor();
