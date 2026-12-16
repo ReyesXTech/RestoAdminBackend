@@ -1,10 +1,12 @@
-﻿using RestoAdmin.Domain.ValueObjects;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.ValueObjects;
 using RestoAdmin.Domain.Exceptions;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class Customer : BaseEntity
+public class Customer : BaseEntity, ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public string FullName { get; private set; }
     public PhoneNumber Phone { get; private set; }
     public Address DefaultAddress { get; private set; }

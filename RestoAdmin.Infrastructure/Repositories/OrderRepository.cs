@@ -62,9 +62,20 @@ public class OrderRepository : IOrderRepository
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
+            // El teléfono se guarda en E.164 ("+5350000000"), pero la UI lo muestra
+            // con espacios ("+53 5 0000000"). Para buscar por teléfono comparamos
+            // solo dígitos; nombre y dirección siguen usando el término original.
+            var phoneDigits = new string(searchTerm.Where(char.IsDigit).ToArray());
+            var phoneCandidate = new string(searchTerm
+                .Where(c => c != '+' && c != '-' && c != '(' && c != ')' && !char.IsWhiteSpace(c))
+                .ToArray());
+            var hasPhoneSearch = phoneDigits.Length >= 4
+                && phoneCandidate.Length > 0
+                && phoneCandidate.All(char.IsDigit);
+
             query = query.Where(o =>
                 EF.Functions.ILike(o.ClientName, $"%{searchTerm}%") ||
-                EF.Functions.ILike(o.Phone.Value, $"%{searchTerm}%") ||
+                (hasPhoneSearch && EF.Functions.ILike(o.Phone.Value, $"%{phoneDigits}%")) ||
                 EF.Functions.ILike(o.DeliveryAddress.City, $"%{searchTerm}%") ||
                 EF.Functions.ILike(o.DeliveryAddress.Municipality, $"%{searchTerm}%") ||
                 EF.Functions.ILike(o.DeliveryAddress.Street, $"%{searchTerm}%") ||
@@ -104,6 +115,12 @@ public class OrderRepository : IOrderRepository
                 )).ToList(),
                 TotalAmount = o.Total.Amount,
                 TotalCurrency = o.Total.Currency,
+                DeliveryZoneName = o.DeliveryZoneName,
+                DeliveryFeeAmount = o.DeliveryFee != null ? o.DeliveryFee.Amount : null,
+                DeliveryFeeCurrency = o.DeliveryFee != null ? o.DeliveryFee.Currency : null,
+                DeliveryFeeOwner = o.DeliveryFeeOwner,
+                RestaurantPaymentAmount = o.RestaurantPayment != null ? o.RestaurantPayment.Amount : o.Total.Amount,
+                RestaurantPaymentCurrency = o.RestaurantPayment != null ? o.RestaurantPayment.Currency : o.Total.Currency,
                 Status = o.Status,
                 // Convertir de UTC a local
                 CreationAtLocalTime = _dateTimeProvider.ConvertToLocal(o.CreationAtUtc),
@@ -144,6 +161,15 @@ public class OrderRepository : IOrderRepository
             .Where(o => o.CreationAtUtc >= startUtc
                        && o.CreationAtUtc < endUtc
                        && o.Status == status)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Order>> GetForPeriodAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct = default)
+    {
+        return await _context.Orders
+            .AsNoTracking()
+            .Include(o => o.Items)
+            .Where(o => o.CreationAtUtc >= fromUtc && o.CreationAtUtc < toUtc)
             .ToListAsync(ct);
     }
 }

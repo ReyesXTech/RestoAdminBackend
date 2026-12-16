@@ -20,6 +20,9 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.Property(o => o.InternalNote)
+            .HasMaxLength(500);
+
         // Mapear ValueObject Address como owned type
         builder.OwnsOne(o => o.DeliveryAddress, address =>
         {
@@ -53,6 +56,33 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
                 .HasDefaultValue(Currency.CUP);  // Opcional: usar el enum en lugar de string
         });
 
+        builder.Property(o => o.DeliveryZoneName).HasMaxLength(120);
+        builder.Property(o => o.DeliveryFeeOwner)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.OwnsOne(o => o.DeliveryFee, fee =>
+        {
+            fee.Property(f => f.Amount)
+                .HasColumnName("DeliveryFee_Amount")
+                .HasColumnType("decimal(18,2)");
+            fee.Property(f => f.Currency)
+                .HasColumnName("DeliveryFee_Currency")
+                .HasConversion<string>()
+                .HasMaxLength(3);
+        });
+
+        builder.OwnsOne(o => o.RestaurantPayment, payment =>
+        {
+            payment.Property(p => p.Amount)
+                .HasColumnName("RestaurantPayment_Amount")
+                .HasColumnType("decimal(18,2)");
+            payment.Property(p => p.Currency)
+                .HasColumnName("RestaurantPayment_Currency")
+                .HasConversion<string>()
+                .HasMaxLength(3);
+        });
+
         builder.Property(o => o.CreationAtUtc)
             .IsRequired();
 
@@ -60,6 +90,7 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired();
 
         builder.Property(o => o.ReadyAtUtc);
+        builder.Property(o => o.ReadyNotificationSentAtUtc);
         builder.Property(o => o.CanceledAtUtc);
         builder.Property(o => o.CancelReason).HasMaxLength(500);
 
@@ -73,9 +104,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasForeignKey("OrderId")
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Índices para consultas frecuentes del dashboard
-        builder.HasIndex(o => o.Status);
-        builder.HasIndex(o => o.CreationAtUtc);
-        builder.HasIndex(o => o.CustomerId);
+        // Índices para consultas frecuentes del dashboard.
+        // Todos compuestos con TenantId: el Kanban siempre filtra por restaurante,
+        // así que el índice sirve mejor y de paso refuerza el aislamiento.
+        builder.HasIndex(o => new { o.TenantId, o.Status });
+        builder.HasIndex(o => new { o.TenantId, o.CreationAtUtc });
+        builder.HasIndex(o => new { o.TenantId, o.CustomerId });
     }
 }

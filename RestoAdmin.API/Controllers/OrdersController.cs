@@ -96,4 +96,15 @@ public class OrdersController : ApiControllerBase
         await Mediator.Send(new CancelPendingOrdersFromTodayCommand());
         return Ok(new { message = "Pedidos pendientes de hoy cancelados." });
     }
+
+    /// <summary>Nota interna del equipo (no la ve el cliente).</summary>
+    [HttpPatch("{id:guid}/note")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<IActionResult> UpdateNote(Guid id, [FromBody] UpdateOrderNoteBody body)
+    {
+        await Mediator.Send(new UpdateOrderNoteCommand(id, body.Note));
+        return NoContent();
+    }
+
+    public record UpdateOrderNoteBody(string? Note);
 }

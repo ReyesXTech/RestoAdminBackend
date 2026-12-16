@@ -12,6 +12,7 @@ namespace RestoAdmin.Application.Features.User;
 public record UpdateUserCommand(
     Guid Id,
     string FullName,
+    string? Email,
     string? Phone,
     UserRole? Role,
     string? Password,
@@ -24,7 +25,15 @@ public class UpdateUserCommandValidator : AbstractValidator<UpdateUserCommand>
     {
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(200);
-        RuleFor(x => x.Password).MinimumLength(6).When(x => !string.IsNullOrEmpty(x.Password));
+        RuleFor(x => x.Email)
+            .MaximumLength(Domain.Entities.User.MaxEmailLength)
+            .EmailAddress().WithMessage("El email no tiene un formato válido.")
+            .When(x => !string.IsNullOrWhiteSpace(x.Email));
+        RuleFor(x => x.Password)
+            .MinimumLength(10).WithMessage("La contraseña debe tener al menos 10 caracteres.")
+            .Matches("[A-Za-z]").WithMessage("La contraseña debe incluir al menos una letra.")
+            .Matches("[0-9]").WithMessage("La contraseña debe incluir al menos un número.")
+            .When(x => !string.IsNullOrEmpty(x.Password));
         RuleFor(x => x.Phone).MaximumLength(20);
         RuleFor(x => x.Role).IsInEnum().When(x => x.Role.HasValue);
     }
@@ -49,7 +58,8 @@ public class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand>
     public async Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
     {
         var currentUserId = _currentUserService.UserId;
-        var isAdmin = _currentUserService.Role == "Admin";
+        // Owner (dueño del restaurante) y Admin pueden gestionar usuarios.
+        var isAdmin = _currentUserService.Role is "Admin" or "Owner";
 
         // Solo admin o el propio usuario pueden editar (excepto cambiar rol y activación, solo admin)
         if (!isAdmin && currentUserId != request.Id)
@@ -65,6 +75,16 @@ public class UpdateUserCommandHandler : IRequestHandler<UpdateUserCommand>
             phone = PhoneNumber.Create(request.Phone);
 
         user.UpdateProfile(request.FullName, phone);
+
+        // Cambio de email (opcional). Debe seguir siendo único en todo el sistema.
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            var owner = await _userRepository.GetByEmailAsync(request.Email, cancellationToken);
+            if (owner is not null && owner.Id != user.Id)
+                throw new ValidationException("Ya existe otro usuario con ese email.");
+
+            user.UpdateEmail(request.Email);
+        }
 
         // Actualizar rol (solo admin)
         if (request.Role.HasValue && isAdmin)

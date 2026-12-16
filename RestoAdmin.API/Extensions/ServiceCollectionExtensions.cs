@@ -11,6 +11,17 @@ namespace RestoAdmin.API.Extensions;
 
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Esquema "paraguas" que decide si la petición se autentica con JWT o con API key.
+    ///
+    /// Por qué hace falta: <c>UseAuthentication</c> solo ejecuta el esquema por
+    /// defecto. Si el de por defecto fuera JWT, la API key no se resolvería hasta
+    /// la fase de autorización, y entonces el middleware de tenant (que corre antes)
+    /// no vería el claim <c>tenant_id</c>. Con este selector, ambas vías se resuelven
+    /// en el mismo punto.
+    /// </summary>
+    public const string MultiScheme = "MultiScheme";
+
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
         // JWT (todo igual)
@@ -23,8 +34,8 @@ public static class ServiceCollectionExtensions
 
         services.AddAuthentication(options =>
         {
-            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultAuthenticateScheme = MultiScheme;
+            options.DefaultChallengeScheme = MultiScheme;
         })
             .AddJwtBearer(options =>
             {
@@ -41,9 +52,35 @@ public static class ServiceCollectionExtensions
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
                 };
+
+                // El dashboard manda el token en una cookie httpOnly (no accesible
+                // desde JavaScript). El header Bearer se mantiene para Swagger,
+                // scripts y el bot (aunque el bot usa X-Api-Key).
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        if (string.IsNullOrEmpty(context.Token) &&
+                            context.Request.Cookies.TryGetValue(AuthCookies.Access, out var cookieToken) &&
+                            !string.IsNullOrEmpty(cookieToken))
+                        {
+                            context.Token = cookieToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
             })
               .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(
-                ApiKeyAuthenticationHandler.SchemeName, null);
+                ApiKeyAuthenticationHandler.SchemeName, null)
+              .AddPolicyScheme(MultiScheme, "JWT o API key según la cabecera", options =>
+              {
+                  // Si viene X-Api-Key, es el bot; si no, es el dashboard (JWT).
+                  options.ForwardDefaultSelector = context =>
+                      context.Request.Headers.ContainsKey(ApiKeyAuthenticationHandler.HeaderName)
+                          ? ApiKeyAuthenticationHandler.SchemeName
+                          : JwtBearerDefaults.AuthenticationScheme;
+              });
 
         services.AddAuthorization(options =>
         {

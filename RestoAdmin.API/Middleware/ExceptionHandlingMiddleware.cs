@@ -42,6 +42,7 @@ public class ExceptionHandlingMiddleware
             DomainValidationException => HttpStatusCode.BadRequest,
             NotFoundException => HttpStatusCode.NotFound,
             UnauthorizedAccessException => HttpStatusCode.Unauthorized,
+            ForbiddenException => HttpStatusCode.Forbidden,
             DomainException => HttpStatusCode.BadRequest,
             _ => HttpStatusCode.InternalServerError
         };

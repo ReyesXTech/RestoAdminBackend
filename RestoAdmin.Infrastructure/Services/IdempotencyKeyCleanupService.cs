@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RestoAdmin.Infrastructure.Persistence;
@@ -25,7 +26,12 @@ public class IdempotencyKeyCleanupService : BackgroundService
             {
                 using var scope = _serviceProvider.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-                var expired = context.IdempotencyKeys.Where(k => k.ExpiresAtUtc < DateTime.UtcNow);
+                // IgnoreQueryFilters: este job no corre dentro de un request, así que
+                // no hay tenant. Sin esto, el filtro global no devolvería nada y la
+                // limpieza sería un no-op silencioso.
+                var expired = context.IdempotencyKeys
+                    .IgnoreQueryFilters()
+                    .Where(k => k.ExpiresAtUtc < DateTime.UtcNow);
                 context.IdempotencyKeys.RemoveRange(expired);
                 await context.SaveChangesAsync(stoppingToken);
                 _logger.LogInformation("Cleaned up expired idempotency keys.");

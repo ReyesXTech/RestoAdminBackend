@@ -1,15 +1,29 @@
-﻿using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Options;
 using RestoAdmin.Application.Abstractions.Interfaces;
+using RestoAdmin.Application.Abstractions.Services;
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace RestoAdmin.Infrastructure.Storage
 {
+    /// <summary>
+    /// Guarda las imágenes en disco, **una carpeta por restaurante**:
+    /// <c>{BasePath}/{tenantId}/{guid}.ext</c>.
+    ///
+    /// Por qué: antes todas caían en la raíz de la misma carpeta. Eso no filtraba
+    /// información por sí solo (las URLs son GUIDs), pero impedía razonar sobre
+    /// "las imágenes de este restaurante" y hacía imposible aplicar permisos,
+    /// borrado por tenant o migrar a S3 con prefijo. Con carpeta propia, todo eso
+    /// queda a un cambio de distancia.
+    ///
+    /// Las imágenes antiguas siguen en la raíz y sus URLs siguen funcionando; no se
+    /// mueven en caliente para no romper el catálogo actual.
+    /// </summary>
     public class LocalFileStorage : IFileStorage
     {
         private readonly string _basePath;
         private readonly string _requestPath; // ej: "/images"
+        private readonly ITenantProvider _tenantProvider;
 
         // Extensiones de imagen permitidas (muy básico, mejora con magic numbers)
         private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -17,11 +31,12 @@ namespace RestoAdmin.Infrastructure.Storage
             ".jpg", ".jpeg", ".png", ".gif", ".webp"
         };
 
-        public LocalFileStorage(IOptions<StorageSettings> options)
+        public LocalFileStorage(IOptions<StorageSettings> options, ITenantProvider tenantProvider)
         {
             // Configuración desde appsettings.json (ver más abajo)
             _basePath = options.Value.BasePath;
             _requestPath = options.Value.RequestPath;
+            _tenantProvider = tenantProvider;
         }
 
         private static readonly Dictionary<string, byte[]> ImageMagicNumbers = new()
@@ -55,27 +70,32 @@ namespace RestoAdmin.Infrastructure.Storage
             if (!IsValidImage(stream, extension))
                 throw new InvalidOperationException("El archivo no es una imagen válida o su contenido no coincide con la extensión.");
 
-            // 3. Generar un nombre único y sanitizado
-            string sanitizedBase = Path.GetFileNameWithoutExtension(fileName)
-                                     .Replace(" ", "-")
-                                     .Replace("..", ""); // muy básico, puedes usar regex
+            // 3. Resolver el restaurante. Falla cerrado: sin tenant no se guarda nada,
+            //    para no dejar archivos que después nadie puede atribuir ni borrar.
+            var tenantId = _tenantProvider.TenantId;
+            if (!_tenantProvider.IsResolved || tenantId is null || tenantId == Guid.Empty)
+                throw new InvalidOperationException(
+                    "No se puede guardar una imagen sin tenant resuelto.");
+
+            var tenantFolder = tenantId.Value.ToString();
+
+            // 4. Generar un nombre único y sanitizado
             string safeFileName = $"{Guid.NewGuid()}{extension}";
 
-            // 4. Asegurar que la carpeta exista
-            string uploadDir = _basePath;
-            if (!Directory.Exists(uploadDir))
-                Directory.CreateDirectory(uploadDir);
+            // 5. Asegurar que la carpeta del restaurante exista
+            string uploadDir = Path.Combine(_basePath, tenantFolder);
+            Directory.CreateDirectory(uploadDir);
 
             string fullPath = Path.Combine(uploadDir, safeFileName);
 
-            // 5. Guardar el archivo en disco
+            // 6. Guardar el archivo en disco
             using (var fileStream = new FileStream(fullPath, FileMode.Create, FileAccess.Write))
             {
                 await stream.CopyToAsync(fileStream);
             }
 
-            // 6. Devolver la ruta pública (ajustada al middleware de archivos estáticos)
-            return $"{_requestPath}/{safeFileName}";
+            // 7. Devolver la ruta pública (ajustada al middleware de archivos estáticos)
+            return $"{_requestPath}/{tenantFolder}/{safeFileName}";
         }
     }
 

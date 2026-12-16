@@ -26,6 +26,12 @@ public interface IOrderRepository
         DateTime endUtc,
         OrderStatus status,
         CancellationToken ct = default);
+
+    /// <summary>Pedidos con sus ítems en un rango (para analítica).</summary>
+    Task<List<Order>> GetForPeriodAsync(
+        DateTime fromUtc,
+        DateTime toUtc,
+        CancellationToken ct = default);
 }
 
 public record OrderListItemDto
@@ -36,7 +42,13 @@ public record OrderListItemDto
     public string DeliveryAddress { get; init; } = string.Empty;  
     public List<OrderItemDto> Items { get; init; } = new();       
     public decimal TotalAmount { get; init; }
-    public Currency TotalCurrency { get; init; }                   
+    public Currency TotalCurrency { get; init; }
+    public string? DeliveryZoneName { get; init; }
+    public decimal? DeliveryFeeAmount { get; init; }
+    public Currency? DeliveryFeeCurrency { get; init; }
+    public DeliveryFeeOwner? DeliveryFeeOwner { get; init; }
+    public decimal? RestaurantPaymentAmount { get; init; }
+    public Currency? RestaurantPaymentCurrency { get; init; }
     public OrderStatus Status { get; init; }
     public DateTime CreationAtLocalTime { get; init; }
     public DateTime DesiredDeliveryTimeAtLocal { get; init; }

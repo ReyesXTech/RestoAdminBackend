@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, saas]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build y tests (.NET)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar dependencias
+        run: dotnet restore RestoAdmin.slnx
+
+      - name: Compilar (Release)
+        run: dotnet build RestoAdmin.slnx --no-restore -c Release
+
+      - name: Tests unitarios
+        run: dotnet test RestoAdmin.UnitTests/RestoAdmin.UnitTests.csproj --no-build -c Release --logger "console;verbosity=normal"

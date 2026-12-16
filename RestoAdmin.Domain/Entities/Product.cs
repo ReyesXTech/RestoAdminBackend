@@ -1,11 +1,13 @@
-﻿using RestoAdmin.Domain.Enums;
+using RestoAdmin.Domain.Common;
+using RestoAdmin.Domain.Enums;
 using RestoAdmin.Domain.Exceptions;
 using RestoAdmin.Domain.ValueObjects;
 
 namespace RestoAdmin.Domain.Entities;
 
-public class Product : BaseEntity
+public class Product : BaseEntity, ITenantEntity
 {
+    public Guid TenantId { get; set; }
     public string Name { get; private set; }
     public string Description { get; private set; }
     public string? ImageUrl { get; private set; }
@@ -13,6 +15,12 @@ public class Product : BaseEntity
     public Money Price { get; private set; }
     public ProductCategory Category { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>Etiquetas libres: "picante, vegano, nuevo".</summary>
+    public string? Tags { get; private set; }
+
+    /// <summary>Alérgenos declarados: "gluten, lactosa, frutos secos".</summary>
+    public string? Allergens { get; private set; }
 
     private Product() { }
 
@@ -42,6 +50,21 @@ public class Product : BaseEntity
     public void UpdateImage(string? imageUrl)
     {
         ImageUrl = imageUrl;
+        MarkAsUpdated();
+    }
+
+    public void UpdateTags(string? tags, string? allergens)
+    {
+        var newTags = string.IsNullOrWhiteSpace(tags) ? null : tags.Trim();
+        var newAllergens = string.IsNullOrWhiteSpace(allergens) ? null : allergens.Trim();
+
+        if (newTags is { Length: > 200 })
+            throw new DomainValidationException(nameof(tags), "Las etiquetas no pueden exceder 200 caracteres.");
+        if (newAllergens is { Length: > 300 })
+            throw new DomainValidationException(nameof(allergens), "Los alérgenos no pueden exceder 300 caracteres.");
+
+        Tags = newTags;
+        Allergens = newAllergens;
         MarkAsUpdated();
     }
 

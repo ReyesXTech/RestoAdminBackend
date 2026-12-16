@@ -5,7 +5,7 @@ using RestoAdmin.Application.Features.User;
 
 namespace RestoAdmin.API.Controllers;
 
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = "Admin,Owner")]
 public class UsersController : ApiControllerBase
 {
     [HttpPost]
@@ -14,6 +14,18 @@ public class UsersController : ApiControllerBase
     {
         var userId = await Mediator.Send(command);
         return CreatedAtAction(nameof(GetById), new { id = userId }, userId);
+    }
+
+    /// <summary>
+    /// Invita a una persona: se crea una invitación y se le envía un correo.
+    /// La cuenta NO se crea hasta que ella ponga su propia contraseña.
+    /// </summary>
+    [HttpPost("invitations")]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    public async Task<ActionResult> Invite(CreateInvitationCommand command)
+    {
+        var invitationId = await Mediator.Send(command);
+        return Ok(new { invitationId });
     }
 
     [HttpGet]
